@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     String screen = "list";
     String query = "";
     String filterDate = null;
+    boolean filterBad, filterRepeat, filterLucid;
+    LinearLayout filterRow;
     long pausedAt = 0;
     boolean unlocked = false;
     Calendar calCursor = Calendar.getInstance();
@@ -286,8 +288,12 @@ public class MainActivity extends Activity {
         search.setText(query);
         search.setSelection(query.length());
         page.addView(search, lpM(-1, -2, 0, 12, 0, 8));
+        page.addView(tv("Saring tanda mimpi", 13, MUTED, true), lpM(-1, -2, 0, 4, 0, 6));
+        filterRow = row();
+        page.addView(filterRow, lpM(-1, -2, 0, 0, 0, 8));
         final LinearLayout listBox = col();
         page.addView(listBox);
+        refreshFilters(listBox);
         fillList(listBox);
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
@@ -295,6 +301,30 @@ public class MainActivity extends Activity {
             public void afterTextChanged(Editable s) {}
         });
         setScreen("list", page, true);
+    }
+    void refreshFilters(final LinearLayout listBox) {
+        if (filterRow == null) return;
+        filterRow.removeAllViews();
+        String[] labels = {"Semua", "Tidak nyaman", "Berulang", "Sadar"};
+        for (int i = 0; i < labels.length; i++) {
+            final int idx = i;
+            boolean selected = idx == 0 ? !(filterBad || filterRepeat || filterLucid)
+                    : idx == 1 ? filterBad : idx == 2 ? filterRepeat : filterLucid;
+            Button b = chip(labels[idx], selected);
+            b.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (idx == 0) { filterBad = false; filterRepeat = false; filterLucid = false; }
+                    else if (idx == 1) filterBad = !filterBad;
+                    else if (idx == 2) filterRepeat = !filterRepeat;
+                    else filterLucid = !filterLucid;
+                    refreshFilters(listBox);
+                    fillList(listBox);
+                }
+            });
+            LinearLayout.LayoutParams p = lp(0, -2); p.weight = 1;
+            if (i > 0) p.setMargins(dp(6), 0, 0, 0);
+            filterRow.addView(b, p);
+        }
     }
     void fillList(LinearLayout box) {
         box.removeAllViews();
@@ -306,6 +336,9 @@ public class MainActivity extends Activity {
         }
         for (final JSONObject d : dreams) {
             if (filterDate != null && !filterDate.equals(dayKey(d.optLong("dreamDate")))) continue;
+            if (filterBad && !d.optBoolean("bad")) continue;
+            if (filterRepeat && !d.optBoolean("repeat")) continue;
+            if (filterLucid && !d.optBoolean("lucid")) continue;
             String hay = (d.optString("title") + " " + d.optString("story") + " " + d.optString("people")
                     + " " + d.optString("place") + " " + d.optString("symbols") + " " + d.optString("emotion"))
                     .toLowerCase(Locale.ROOT);
@@ -333,7 +366,7 @@ public class MainActivity extends Activity {
             empty.setPadding(0, dp(36), 0, dp(12));
             ImageView cloud = icon(R.drawable.ic_cloud, 64); cloud.setAlpha(0.7f);
             empty.addView(cloud);
-            TextView t = tv(q.isEmpty() && filterDate == null
+            TextView t = tv(q.isEmpty() && filterDate == null && !filterBad && !filterRepeat && !filterLucid
                     ? "Belum ada mimpi tersimpan.\nBegitu bangun, ketuk Catat mimpi sekarang dan tulis apa pun yang masih kamu ingat."
                     : "Tidak ada mimpi yang cocok.", 15, TEXT2, false);
             t.setGravity(Gravity.CENTER);
@@ -660,15 +693,68 @@ public class MainActivity extends Activity {
             bumpList(people, d.optString("people"));
             bumpList(places, d.optString("place"));
         }
+        long oldest = Long.MAX_VALUE, newest = 0;
+        for (JSONObject d : dreams) {
+            long t = d.optLong("dreamDate");
+            if (t > 0 && t < oldest) oldest = t;
+            if (t > newest) newest = t;
+        }
+        double weeks = oldest == Long.MAX_VALUE ? 1 : Math.max(1.0, (newest - oldest) / 604800000.0 + 1.0);
+        String weekly = String.format(Locale.ROOT, "%.1f", dreams.size() / weeks).replace('.', ',');
         statCard(page, "Total mimpi", String.valueOf(dreams.size()));
+        statCard(page, "Rata-rata per minggu", weekly);
         statCard(page, "Mimpi bulan ini", String.valueOf(thisMonth));
         statCard(page, "Hari berbeda tercatat", String.valueOf(days.size()));
         statCard(page, "Mimpi buruk / berulang / sadar", bad + " / " + repeat + " / " + lucid);
+        statCard(page, "Tidak nyaman", bad + " (" + percent(bad, dreams.size()) + "%)");
+        statCard(page, "Berulang", repeat + " (" + percent(repeat, dreams.size()) + "%)");
+        statCard(page, "Sadar", lucid + " (" + percent(lucid, dreams.size()) + "%)");
+        if (dreams.size() < 10) {
+            page.addView(tv("Catatan masih sedikit, pola di bawah ini belum tentu jelas. Terus catat mimpi agar ringkasannya lebih berguna.", 13, MUTED, false), lpM(-1, -2, 0, 14, 0, 0));
+        }
+        trendList(page);
         topList(page, "Perasaan paling sering", emotions);
         topList(page, "Simbol paling sering muncul", symbols);
         topList(page, "Orang paling sering muncul", people);
         topList(page, "Tempat paling sering muncul", places);
         setScreen("stats", page, true);
+    }
+    int percent(int part, int total) {
+        return total <= 0 ? 0 : Math.round(part * 100f / total);
+    }
+    void trendList(LinearLayout page) {
+        page.addView(tv("Tren 6 bulan terakhir", 16, TEXT, true), lpM(-1, -2, 0, 20, 0, 6));
+        String[] months = {"Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"};
+        int[] counts = new int[6];
+        String[] labels = new String[6];
+        Calendar cursor = Calendar.getInstance();
+        cursor.set(Calendar.DAY_OF_MONTH, 1);
+        cursor.add(Calendar.MONTH, -5);
+        for (int i = 0; i < 6; i++) {
+            labels[i] = months[cursor.get(Calendar.MONTH)] + " " + cursor.get(Calendar.YEAR);
+            for (JSONObject d : dreams) {
+                Calendar c = Calendar.getInstance();
+                c.setTimeInMillis(d.optLong("dreamDate"));
+                if (c.get(Calendar.YEAR) == cursor.get(Calendar.YEAR)
+                        && c.get(Calendar.MONTH) == cursor.get(Calendar.MONTH)) counts[i]++;
+            }
+            cursor.add(Calendar.MONTH, 1);
+        }
+        int max = 1;
+        for (int n : counts) if (n > max) max = n;
+        for (int i = 0; i < 6; i++) {
+            LinearLayout r = row();
+            TextView name = tv(labels[i], 14, TEXT2, false);
+            LinearLayout.LayoutParams p = lp(0, -2); p.weight = 1;
+            r.addView(name, p);
+            r.addView(tv(counts[i] + " mimpi", 14, ACCENT, true));
+            page.addView(r, lpM(-1, -2, 0, 4, 0, 0));
+            View bar = new View(this);
+            bar.setBackground(round(MINT, 999, 0));
+            int w = counts[i] == 0 ? 8 : Math.max(24, (int) (220f * counts[i] / max));
+            page.addView(bar, lpM(w, 6, 0, 4, 0, 6));
+        }
+        page.addView(tv("Berdasarkan mimpi yang kamu catat dan beri tanda, bukan tafsir mimpi.", 12, MUTED, false), lpM(-1, -2, 0, 8, 0, 0));
     }
     void bump(Map<String, Integer> m, String k) {
         k = k == null ? "" : k.trim();
