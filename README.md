@@ -41,12 +41,12 @@ export ANDROID_HOME="$HOME/workspace/tools/android-sdk"  # sesuaikan
 ./build.sh
 ```
 
-Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci debug lokal `dreamify-debug.keystore` (dibuat otomatis bila belum ada; kata sandi kuncinya `dreamify`, hanya untuk pemasangan pribadi, bukan rilis Play Store).
+Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-debug.keystore` yang dibuat otomatis bila belum ada dan TIDAK ikut dibagikan dalam ZIP/repo (simpan kunci itu baik-baik, update berikutnya harus memakai kunci yang sama; hanya untuk pemasangan pribadi, bukan rilis Play Store).
 
 ## Struktur proyek
 
 - `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
-- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.0
+- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.0.1
 - `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
 - `app/src/main/res/values/styles.xml` - tema malam
 - `build.sh` - skrip build APK
