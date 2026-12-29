@@ -6,10 +6,10 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 
 - Catat mimpi cepat: cerita, judul, tanggal, perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
-- Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan.
+- Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
 - Detail mimpi, ubah, dan hapus dengan konfirmasi.
 - Kalender mimpi: tanggal berwarna berarti ada mimpi, ketuk untuk melihatnya.
-- Tab Pola: total mimpi, mimpi bulan ini, hari tercatat, jumlah mimpi buruk/berulang/sadar, serta perasaan, simbol, orang, dan tempat yang paling sering muncul.
+- Tab Pola: total mimpi, rata-rata per minggu, mimpi bulan ini, hari tercatat, jumlah dan persentase mimpi tidak nyaman/berulang/sadar, tren 6 bulan terakhir, serta perasaan, simbol, orang, dan tempat yang paling sering muncul. Bila catatan di bawah 10, aplikasi mengingatkan polanya belum tentu jelas.
 - Cadangan JSON ke file pilihanmu dan pemulihan dari file cadangan, dengan pilihan Gabungkan atau Timpa. File yang rusak atau bukan cadangan Dreamify ditolak tanpa mengubah data sekarang.
 - Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan).
 - Kunci PIN opsional 4-6 digit, tersimpan sebagai hash PBKDF2 + salt, bukan PIN asli. Aplikasi terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang.
