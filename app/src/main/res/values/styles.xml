@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Dreamify" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#17142B</item>
+        <item name="android:colorAccent">#B8A7FF</item>
+        <item name="android:statusBarColor">#17142B</item>
+        <item name="android:navigationBarColor">#100D20</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>

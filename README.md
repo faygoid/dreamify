@@ -1,2 +1,58 @@
-# dreamify
-Dreamify — aplikasi pencatat mimpi, backup dan restore
+# Dreamify
+
+Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bangun, catat mimpimu sebelum hilang, lalu baca lagi kapan pun. Semua data tersimpan hanya di HP: tanpa akun, tanpa internet, tanpa iklan, tanpa pembayaran.
+
+## Fitur
+
+- Catat mimpi cepat: cerita, judul, tanggal, perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
+- Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
+- Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan.
+- Detail mimpi, ubah, dan hapus dengan konfirmasi.
+- Kalender mimpi: tanggal berwarna berarti ada mimpi, ketuk untuk melihatnya.
+- Tab Pola: total mimpi, mimpi bulan ini, hari tercatat, jumlah mimpi buruk/berulang/sadar, serta perasaan, simbol, orang, dan tempat yang paling sering muncul.
+- Cadangan JSON ke file pilihanmu dan pemulihan dari file cadangan, dengan pilihan Gabungkan atau Timpa. File yang rusak atau bukan cadangan Dreamify ditolak tanpa mengubah data sekarang.
+- Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan).
+- Kunci PIN opsional 4-6 digit, tersimpan sebagai hash PBKDF2 + salt, bukan PIN asli. Aplikasi terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang.
+- Desain malam lembut ungu/biru gelap dengan ikon vektor bulan dan awan, ramah mata saat baru bangun. Tanpa emoji, semua ikon gambar vektor.
+
+## Cara pasang
+
+1. Unduh `Dreamify.apk`.
+2. Ketuk file-nya di HP, izinkan pemasangan dari sumber ini bila diminta Android.
+3. Buka Dreamify, ketuk "Catat mimpi sekarang".
+
+Syarat: Android 6.0 (API 23) ke atas, termasuk vivo Android 10.
+
+## Cadangan dan pemulihan
+
+- Buka tab Atur, ketuk "Buat file cadangan (JSON)", pilih folder tujuan. Simpan file itu di tempat aman, misalnya folder unduhan, kartu memori, atau kirim ke penyimpanan awanmu sendiri.
+- Untuk memulihkan: tab Atur, "Pulihkan dari file cadangan", pilih file JSON-nya, lalu pilih Gabungkan (disarankan) atau Timpa.
+- File cadangan tidak terenkripsi dan bisa dibaca siapa pun yang memegang file-nya. PIN hanya mengunci aplikasi, bukan file cadangan.
+- PIN yang lupa tidak bisa direset karena tidak ada akun. Jalan satu-satunya adalah menghapus data aplikasi lalu memulihkan dari file cadangan. Karena itu buat cadangan sebelum mengaktifkan PIN.
+
+## Membangun dari kode sumber
+
+Teknologi: Java native Android tanpa AndroidX dan tanpa Gradle, satu Activity, data lokal JSON di penyimpanan internal aplikasi.
+
+Butuh JDK 17 dan Android SDK (platform android-34, build-tools 34.0.0), lalu:
+
+```bash
+export ANDROID_HOME="$HOME/workspace/tools/android-sdk"  # sesuaikan
+./build.sh
+```
+
+Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci debug lokal `dreamify-debug.keystore` (dibuat otomatis bila belum ada; kata sandi kuncinya `dreamify`, hanya untuk pemasangan pribadi, bukan rilis Play Store).
+
+## Struktur proyek
+
+- `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
+- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.0
+- `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
+- `app/src/main/res/values/styles.xml` - tema malam
+- `build.sh` - skrip build APK
+
+## Catatan jujur
+
+- Dreamify tidak menyediakan tafsir mimpi. Arti mimpi bersifat pribadi; tab Pola hanya merangkum catatanmu sendiri.
+- Data hanya ada di HP ini. Kalau HP hilang atau aplikasi dihapus tanpa file cadangan, mimpi ikut hilang.
+- APK ini ditandatangani kunci debug untuk pemasangan pribadi, belum diuji di Play Store.
