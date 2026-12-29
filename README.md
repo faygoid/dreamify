@@ -62,3 +62,9 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 - File data utama bisa dibaca lewat file manager tanpa PIN dan ikut terhapus saat aplikasi di-uninstall atau datanya dibersihkan, jadi tetap buat cadangan terpisah.
 - Data hanya ada di HP ini. Kalau HP hilang atau aplikasi dihapus tanpa file cadangan, mimpi ikut hilang.
 - APK ini ditandatangani kunci debug untuk pemasangan pribadi, belum diuji di Play Store.
+
+## Kontributor
+
+- [Kimberly (faygoid)](https://github.com/faygoid) - fondasi aplikasi, data, backup/restore, QA, build
+- [Glenn (jettfay)](https://github.com/jettfay) - fitur saring tanda mimpi dan statistik pola
+- [Wazowski (fayvoid)](https://github.com/fayvoid) - riset dan desain Dreamify
