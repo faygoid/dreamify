@@ -2,6 +2,7 @@
 # Build Dreamify.apk tanpa Gradle: aapt2 + javac + d8 + zipalign + apksigner.
 # Butuh JDK 17 dan Android SDK (platform android-34, build-tools 34.0.0).
 set -euo pipefail
+KS_PASS="${DREAMIFY_KS_PASS:?Set DREAMIFY_KS_PASS dulu}"
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/workspace/tools/android-sdk}"
 BT="$SDK/build-tools/34.0.0"
@@ -28,10 +29,10 @@ cd ..
 if [ ! -f dreamify-debug.keystore ]; then
   keytool -genkeypair -keystore dreamify-debug.keystore -alias dreamify \
     -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass dreamify -keypass dreamify \
+    -storepass "$KS_PASS" -keypass "$KS_PASS" \
     -dname "CN=Dreamify, O=Faygo, C=ID" >/dev/null 2>&1
 fi
-"$BT/apksigner" sign --ks dreamify-debug.keystore --ks-pass pass:dreamify \
-  --key-pass pass:dreamify --out Dreamify.apk "$OUT/dreamify-aligned.apk"
+"$BT/apksigner" sign --ks dreamify-debug.keystore --ks-pass "pass:$KS_PASS" \
+  --key-pass "pass:$KS_PASS" --out Dreamify.apk "$OUT/dreamify-aligned.apk"
 "$BT/apksigner" verify Dreamify.apk
 echo "Selesai: $(pwd)/Dreamify.apk"

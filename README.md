@@ -10,6 +10,7 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 - Detail mimpi, ubah, dan hapus dengan konfirmasi.
 - Kalender mimpi: tanggal berwarna berarti ada mimpi, ketuk untuk melihatnya.
 - Tab Pola: total mimpi, rata-rata per minggu, mimpi bulan ini, hari tercatat, jumlah dan persentase mimpi tidak nyaman/berulang/sadar, tren 6 bulan terakhir, serta perasaan, simbol, orang, dan tempat yang paling sering muncul. Bila catatan di bawah 10, aplikasi mengingatkan polanya belum tentu jelas.
+- Satu file data utama di `Android/data/id.faygo.dreamify/files/dreamify.json` berisi semua mimpi dan draf. Salin file itu lewat file manager untuk backup, dan file yang sama bisa dipulihkan lagi. PIN tidak masuk file itu.
 - Cadangan JSON ke file pilihanmu dan pemulihan dari file cadangan, dengan pilihan Gabungkan atau Timpa. File yang rusak atau bukan cadangan Dreamify ditolak tanpa mengubah data sekarang.
 - Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan).
 - Kunci PIN opsional 4-6 digit, tersimpan sebagai hash PBKDF2 + salt, bukan PIN asli. Aplikasi terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang.
@@ -19,20 +20,20 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 
 1. Unduh `Dreamify.apk`.
 2. Ketuk file-nya di HP, izinkan pemasangan dari sumber ini bila diminta Android.
-3. Buka Dreamify, ketuk "Catat mimpi sekarang".
+3. Buka Dreamify, ketuk tombol + Catat di tengah navbar bawah.
 
 Syarat: Android 6.0 (API 23) ke atas, termasuk vivo Android 10.
 
 ## Cadangan dan pemulihan
 
-- Buka tab Atur, ketuk "Buat file cadangan (JSON)", pilih folder tujuan. Simpan file itu di tempat aman, misalnya folder unduhan, kartu memori, atau kirim ke penyimpanan awanmu sendiri.
-- Untuk memulihkan: tab Atur, "Pulihkan dari file cadangan", pilih file JSON-nya, lalu pilih Gabungkan (disarankan) atau Timpa.
+- Cara paling gampang: salin `Android/data/id.faygo.dreamify/files/dreamify.json` lewat file manager ke folder lain. Atau buka tab Atur, ketuk "Cadangan JSON", pilih folder tujuan. Simpan file itu di tempat aman, misalnya folder unduhan, kartu memori, atau kirim ke penyimpanan awanmu sendiri.
+- Untuk memulihkan: tab Atur, "Pulihkan cadangan", pilih file JSON-nya, lalu pilih Gabungkan (disarankan) atau Timpa.
 - File cadangan tidak terenkripsi dan bisa dibaca siapa pun yang memegang file-nya. PIN hanya mengunci aplikasi, bukan file cadangan.
 - PIN yang lupa tidak bisa direset karena tidak ada akun. Jalan satu-satunya adalah menghapus data aplikasi lalu memulihkan dari file cadangan. Karena itu buat cadangan sebelum mengaktifkan PIN.
 
 ## Membangun dari kode sumber
 
-Teknologi: Java native Android tanpa AndroidX dan tanpa Gradle, satu Activity, data lokal JSON di penyimpanan internal aplikasi.
+Teknologi: Java native Android tanpa AndroidX dan tanpa Gradle, satu Activity, satu file data JSON di Android/data/id.faygo.dreamify/files/dreamify.json, dengan cermin internal sebagai jaring pengaman.
 
 Butuh JDK 17 dan Android SDK (platform android-34, build-tools 34.0.0), lalu:
 
@@ -46,7 +47,7 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 ## Struktur proyek
 
 - `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
-- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.0.1
+- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.1.0
 - `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
 - `app/src/main/res/values/styles.xml` - tema malam
 - `build.sh` - skrip build APK
@@ -54,5 +55,6 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 ## Catatan jujur
 
 - Dreamify tidak menyediakan tafsir mimpi. Arti mimpi bersifat pribadi; tab Pola hanya merangkum catatanmu sendiri.
+- File data utama bisa dibaca lewat file manager tanpa PIN dan ikut terhapus saat aplikasi di-uninstall atau datanya dibersihkan, jadi tetap buat cadangan terpisah.
 - Data hanya ada di HP ini. Kalau HP hilang atau aplikasi dihapus tanpa file cadangan, mimpi ikut hilang.
 - APK ini ditandatangani kunci debug untuk pemasangan pribadi, belum diuji di Play Store.

@@ -5,11 +5,18 @@ import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -17,6 +24,7 @@ import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
@@ -73,6 +81,8 @@ public class MainActivity extends Activity {
     static final int MOON = Color.parseColor("#FFD98A");
     static final int MINT = Color.parseColor("#9AD1C8");
     static final int CORAL = Color.parseColor("#FFB4A2");
+    static final int FAB1 = Color.parseColor("#9D8CFF");
+    static final int FAB2 = Color.parseColor("#7A4FD0");
 
     static final String[] EMOTIONS = {"Tenang", "Senang", "Cemas", "Sedih", "Takut", "Bingung", "Marah", "Netral"};
     static final int REQ_BACKUP = 41, REQ_RESTORE = 42, REQ_EXPORT = 43, REQ_BACKUP_ENC = 44;
@@ -90,7 +100,17 @@ public class MainActivity extends Activity {
     boolean unlocked = false;
     Calendar calCursor = Calendar.getInstance();
     AlertDialog activeDialog;
-    AlertDialog track(AlertDialog d) { activeDialog = d; return d; }
+    boolean externalActive = false;
+    String storageNote = "";
+    long lastDraftSync = 0;
+    long dataSeq = 0;
+    long readSeq = -1;
+    JSONObject readDraft = null;
+    AlertDialog track(AlertDialog d) {
+        activeDialog = d;
+        try { if (d.getWindow() != null) d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception ignored) {}
+        return d;
+    }
 
     // editor state
     String editingId = null;
@@ -114,7 +134,7 @@ public class MainActivity extends Activity {
         if (hasPin()) showLock(); else { unlocked = true; showList(); }
     }
 
-    @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); saveDraftIfEditing(); }
+    @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); lastDraftSync = 0; saveDraftIfEditing(); }
     @Override protected void onResume() {
         super.onResume();
         if (hasPin() && pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60000) showLock();
@@ -126,26 +146,253 @@ public class MainActivity extends Activity {
     }
 
     // ---------- data ----------
-    File dataFile() { return new File(getFilesDir(), "dreams.json"); }
+    // Satu file utama: Android/data/id.faygo.dreamify/files/dreamify.json
+    // Berisi semua mimpi + draf, format sama dengan file cadangan, jadi bisa
+    // disalin lewat file manager untuk backup dan dipulihkan lagi.
+    // PIN sengaja TIDAK masuk file itu, tetap di penyimpanan internal.
+    File externalDir() {
+        try {
+            if (!Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState())) return null;
+            File d = getExternalFilesDir(null);
+            if (d == null) return null;
+            if (!d.exists() && !d.mkdirs()) return null;
+            return d.canWrite() ? d : null;
+        } catch (Exception e) { return null; }
+    }
+    File mainFile() { File d = externalDir(); return d == null ? null : new File(d, "dreamify.json"); }
+    File internalFile() { return new File(getFilesDir(), "dreams.json"); }
+    String mainPathText() {
+        File f = mainFile();
+        return f == null ? "Android/data/id.faygo.dreamify/files/dreamify.json"
+                : f.getAbsolutePath().replaceFirst("^/storage/emulated/0/", "");
+    }
+    JSONObject draftJson() throws Exception {
+        JSONObject d = new JSONObject();
+        d.put("id", prefs.getString("draft_id", ""));
+        d.put("title", prefs.getString("draft_title", ""));
+        d.put("story", prefs.getString("draft_story", ""));
+        d.put("people", prefs.getString("draft_people", ""));
+        d.put("place", prefs.getString("draft_place", ""));
+        d.put("symbols", prefs.getString("draft_symbols", ""));
+        d.put("emotion", prefs.getString("draft_emotion", ""));
+        d.put("bad", prefs.getBoolean("draft_bad", false));
+        d.put("repeat", prefs.getBoolean("draft_repeat", false));
+        d.put("lucid", prefs.getBoolean("draft_lucid", false));
+        d.put("date", prefs.getLong("draft_date", 0));
+        d.put("updatedAt", prefs.getLong("draft_updated", 0));
+        return d;
+    }
+    boolean validDraft(JSONObject d) {
+        if (d == null) return true;
+        try {
+            strictStr(d, "id", 100); strictStr(d, "title", 500);
+            strictStr(d, "story", 100000); strictStr(d, "people", 1000);
+            strictStr(d, "place", 1000); strictStr(d, "symbols", 1000);
+            strictStr(d, "emotion", 50);
+            strictBool(d, "bad"); strictBool(d, "repeat"); strictBool(d, "lucid");
+            strictLong(d, "date", 0); strictLong(d, "updatedAt", 0);
+            return true;
+        } catch (Exception e) { return false; }
+    }
+    void applyDraft(JSONObject d) {
+        if (d == null || !validDraft(d)) return;
+        long incoming = d.optLong("updatedAt", 0);
+        long current = prefs.getLong("draft_updated", 0);
+        boolean incomingEmpty = d.optString("story").isEmpty() && d.optString("title").isEmpty();
+        boolean currentFull = !prefs.getString("draft_story", "").isEmpty()
+                || !prefs.getString("draft_title", "").isEmpty();
+        if (incoming < current) return;
+        if (incomingEmpty && currentFull && incoming <= current) return;
+        prefs.edit()
+            .putString("draft_id", d.optString("id"))
+            .putString("draft_title", d.optString("title"))
+            .putString("draft_story", d.optString("story"))
+            .putString("draft_people", d.optString("people"))
+            .putString("draft_place", d.optString("place"))
+            .putString("draft_symbols", d.optString("symbols"))
+            .putString("draft_emotion", d.optString("emotion"))
+            .putBoolean("draft_bad", d.optBoolean("bad"))
+            .putBoolean("draft_repeat", d.optBoolean("repeat"))
+            .putBoolean("draft_lucid", d.optBoolean("lucid"))
+            .putLong("draft_date", d.optLong("date"))
+            .putLong("draft_updated", Math.max(incoming, current))
+            .commit();
+    }
+    String mainJson() throws Exception {
+        JSONObject root = new JSONObject();
+        root.put("app", "Dreamify");
+        root.put("version", 1);
+        root.put("format", "dreamify-main");
+        root.put("mainVersion", 1);
+        root.put("seq", dataSeq);
+        root.put("savedAt", System.currentTimeMillis());
+        root.put("exportedAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(new Date()));
+        JSONArray a = new JSONArray();
+        for (JSONObject d : dreams) a.put(d);
+        root.put("dreams", a);
+        root.put("draft", draftJson());
+        return root.toString(2);
+    }
+    byte[] readBytes(File f) throws Exception {
+        if (f.length() > 20L * 1024 * 1024) throw new Exception("terlalu besar");
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        FileInputStream in = new FileInputStream(f);
+        byte[] chunk = new byte[8192]; int n; long total = 0;
+        while ((n = in.read(chunk)) != -1) {
+            total += n;
+            if (total > 20L * 1024 * 1024) { in.close(); throw new Exception("terlalu besar"); }
+            bos.write(chunk, 0, n);
+        }
+        in.close();
+        return bos.toByteArray();
+    }
+    boolean writeAtomic(File target, byte[] bytes) {
+        try {
+            File dir = target.getParentFile();
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            File tmp = new File(dir, target.getName() + "." + System.nanoTime() + ".tmp");
+            FileOutputStream out = new FileOutputStream(tmp);
+            out.write(bytes); out.getFD().sync(); out.close();
+            if (target.exists()) {
+                try {
+                    File gen = new File(dir, target.getName() + ".bak");
+                    java.nio.file.Files.copy(target.toPath(), gen.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (Exception ignored) {}
+            }
+            if (tmp.renameTo(target)) return true;
+            File bak = new File(dir, target.getName() + ".bak");
+            if (bak.exists()) bak.delete();
+            boolean movedOld = !target.exists() || target.renameTo(bak);
+            if (movedOld && tmp.renameTo(target)) { bak.delete(); return true; }
+            if (movedOld && bak.exists() && !target.exists()) bak.renameTo(target);
+            tmp.delete();
+            return false;
+        } catch (Exception e) { return false; }
+    }
+    void quarantine(File f, String prefix) {
+        try {
+            if (f != null && f.exists())
+                f.renameTo(new File(f.getParentFile(), prefix + System.currentTimeMillis() + "-" + System.nanoTime() + ".json"));
+        } catch (Exception ignored) {}
+    }
+    List<JSONObject> parseDreamArray(JSONArray a) throws Exception {
+        if (a.length() > 5000) throw new Exception("terlalu banyak");
+        List<JSONObject> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject src = a.getJSONObject(i);
+            JSONObject d = new JSONObject();
+            String id = strictStr(src, "id", 100);
+            String story = strictStr(src, "story", 100000);
+            if (id.trim().isEmpty() || story.trim().isEmpty()) throw new Exception("mimpi rusak");
+            if (!seen.add(id)) throw new Exception("id ganda");
+            d.put("id", id); d.put("story", story);
+            d.put("title", strictStr(src, "title", 500));
+            d.put("people", strictStr(src, "people", 1000));
+            d.put("place", strictStr(src, "place", 1000));
+            d.put("symbols", strictStr(src, "symbols", 1000));
+            String emo = strictStr(src, "emotion", 50);
+            boolean emoOk = emo.isEmpty();
+            for (String e : EMOTIONS) if (e.equals(emo)) emoOk = true;
+            d.put("emotion", emoOk ? emo : "");
+            d.put("bad", strictBool(src, "bad"));
+            d.put("repeat", strictBool(src, "repeat"));
+            d.put("lucid", strictBool(src, "lucid"));
+            long dd = strictLong(src, "dreamDate", now);
+            if (dd < 0 || dd > now + 7L * 24 * 3600 * 1000) dd = now;
+            d.put("dreamDate", dd);
+            long ua = strictLong(src, "updatedAt", dd);
+            if (ua < 0 || ua > now) ua = Math.min(dd, now);
+            d.put("updatedAt", ua);
+            d.put("createdAt", Math.min(strictLong(src, "createdAt", dd), now));
+            out.add(d);
+        }
+        return out;
+    }
+    List<JSONObject> readDataFile(File f, boolean applyDraftToo) {
+        readSeq = -1; readDraft = null;
+        try {
+            String text = new String(readBytes(f), StandardCharsets.UTF_8).trim();
+            if (text.startsWith("[")) { readSeq = 0; return parseDreamArray(new JSONArray(text)); }
+            JSONObject root = new JSONObject(text);
+            if (!"Dreamify".equals(root.optString("app"))) return null;
+            if (root.optInt("mainVersion", 1) > 1 || root.optDouble("version", 1) > 1) return null;
+            List<JSONObject> list = parseDreamArray(root.getJSONArray("dreams"));
+            readSeq = root.optLong("seq", 0);
+            if (root.has("draft") && !root.isNull("draft")) {
+                JSONObject d = root.getJSONObject("draft");
+                if (validDraft(d)) readDraft = d;
+            }
+            return list;
+        } catch (Exception e) { return null; }
+        catch (StackOverflowError e) { return null; }
+    }
     void loadDreams() {
         dreams.clear();
-        File f = dataFile();
-        if (!f.exists()) return;
-        try {
-            if (f.length() > 20L * 1024 * 1024) throw new Exception("terlalu besar");
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            FileInputStream in = new FileInputStream(f);
-            byte[] chunk = new byte[8192]; int n;
-            while ((n = in.read(chunk)) > 0) bos.write(chunk, 0, n);
-            in.close();
-            JSONArray a = new JSONArray(new String(bos.toByteArray(), StandardCharsets.UTF_8));
-            List<JSONObject> loaded = new ArrayList<>();
-            for (int i = 0; i < a.length(); i++) loaded.add(a.getJSONObject(i));
-            dreams.addAll(loaded);
-        } catch (Exception e) {
-            // Karantina file rusak supaya simpan berikutnya tidak menimpa data yang mungkin bisa diselamatkan.
-            try { f.renameTo(new File(getFilesDir(), "dreams-rusak-" + System.currentTimeMillis() + ".json")); } catch (Exception ignored) {}
-            dreams.clear();
+        File ext = mainFile();
+        File internal = internalFile();
+        List<JSONObject> extList = (ext != null && ext.exists()) ? readDataFile(ext, false) : null;
+        long extSeq = readSeq; JSONObject extDraft = readDraft;
+        if (extList == null && ext != null) {
+            for (String suf : new String[]{".bak", ".tmp"}) {
+                File alt = new File(ext.getParentFile(), ext.getName() + suf);
+                if (alt.exists()) { extList = readDataFile(alt, false); if (extList != null) { extSeq = readSeq; extDraft = readDraft; break; } }
+            }
+        }
+        List<JSONObject> intList = internal.exists() ? readDataFile(internal, false) : null;
+        long intSeq = readSeq; JSONObject intDraft = readDraft;
+        boolean migrated = prefs.getBoolean("main_migrated", false);
+        boolean useExt;
+        if (extList != null && intList != null) {
+            if (extSeq != intSeq) useExt = extSeq > intSeq;
+            else if (extList.size() != intList.size()) useExt = migrated ? extList.size() >= intList.size() : extList.size() > intList.size();
+            else useExt = true;
+        } else useExt = extList != null;
+        if (useExt) {
+            dreams.addAll(extList);
+            dataSeq = Math.max(extSeq, prefs.getLong("data_seq", 0));
+            if (extDraft != null) applyDraft(extDraft);
+            externalActive = true;
+            prefs.edit().putBoolean("main_migrated", true).putLong("data_seq", dataSeq).commit();
+            if (intList == null && internal.exists()) quarantine(internal, "dreams-rusak-");
+            else if (intList != null && intSeq < extSeq) quarantine(internal, "dreams-konflik-");
+            try { writeAtomic(internal, mainJson().getBytes(StandardCharsets.UTF_8)); } catch (Exception ignored) {}
+        } else if (intList != null) {
+            dreams.addAll(intList);
+            dataSeq = Math.max(intSeq, prefs.getLong("data_seq", 0));
+            if (intDraft != null) applyDraft(intDraft);
+            if (ext != null && ext.exists() && extList == null) quarantine(ext, "dreamify-rusak-");
+            else if (extList != null && extSeq < intSeq) quarantine(ext, "dreamify-konflik-");
+            boolean ok = false;
+            if (ext != null) {
+                try {
+                    ok = writeAtomic(ext, mainJson().getBytes(StandardCharsets.UTF_8));
+                    if (ok) {
+                        List<JSONObject> check = readDataFile(ext, false);
+                        ok = check != null && check.size() == dreams.size();
+                    }
+                } catch (Exception e) { ok = false; }
+            }
+            externalActive = ok;
+            if (ok) prefs.edit().putBoolean("main_migrated", true).putLong("data_seq", dataSeq).commit();
+            else storageNote = "Folder Android/data belum bisa ditulis, data sementara tetap di penyimpanan internal.";
+        } else {
+            if (ext != null && ext.exists()) {
+                quarantine(ext, "dreamify-rusak-");
+                storageNote = "File data rusak dipindah agar bisa diselamatkan manual.";
+            }
+            if (internal.exists()) quarantine(internal, "dreams-rusak-");
+            dataSeq = prefs.getLong("data_seq", 0);
+            if (prefs.getBoolean("main_migrated", false)) {
+                storageNote = "File data tidak ditemukan. Ini bukan berarti mimpi kosong: periksa folder Android/data atau pulihkan cadangan. File kosong tidak dibuat agar data lama tidak tertimpa.";
+                externalActive = false;
+            } else if (ext != null) {
+                try { externalActive = writeAtomic(ext, mainJson().getBytes(StandardCharsets.UTF_8)); }
+                catch (Exception e) { externalActive = false; }
+                if (externalActive) prefs.edit().putBoolean("main_migrated", true).commit();
+            }
         }
         sortDreams();
     }
@@ -157,16 +404,19 @@ public class MainActivity extends Activity {
         });
     }
     boolean saveDreams() {
-        try {
-            JSONArray a = new JSONArray();
-            for (JSONObject d : dreams) a.put(d);
-            File tmp = new File(getFilesDir(), "dreams.json.tmp");
-            FileOutputStream out = new FileOutputStream(tmp);
-            out.write(a.toString().getBytes(StandardCharsets.UTF_8));
-            out.getFD().sync(); out.close();
-            if (!tmp.renameTo(dataFile())) { tmp.delete(); toast("Gagal menyimpan data"); return false; }
-            return true;
-        } catch (Exception e) { toast("Gagal menyimpan data"); return false; }
+        dataSeq++;
+        prefs.edit().putLong("data_seq", dataSeq).commit();
+        byte[] bytes;
+        try { bytes = mainJson().getBytes(StandardCharsets.UTF_8); }
+        catch (Exception e) { toast("Gagal menyimpan data"); return false; }
+        File ext = mainFile();
+        boolean extOk = ext != null && writeAtomic(ext, bytes);
+        boolean intOk = writeAtomic(internalFile(), bytes);
+        externalActive = extOk;
+        if (extOk) prefs.edit().putBoolean("main_migrated", true).commit();
+        if (!extOk && intOk) toast("Tersimpan di internal, folder Android/data sedang bermasalah");
+        if (!extOk && !intOk) { toast("Gagal menyimpan data"); return false; }
+        return true;
     }
     JSONObject findDream(String id) {
         for (JSONObject d : dreams) if (id.equals(d.optString("id"))) return d;
@@ -252,37 +502,132 @@ public class MainActivity extends Activity {
         wrap.setBackgroundColor(BG);
         wrap.addView(scroll(content), lp(-1, 0));
         ((LinearLayout.LayoutParams) wrap.getChildAt(0).getLayoutParams()).weight = 1;
-        if (nav) wrap.addView(bottomNav());
+        wrap.setClipChildren(false);
+        if (nav) wrap.addView(bottomNav(), lp(-1, dp(96)));
         root.addView(wrap, new FrameLayout.LayoutParams(-1, -1));
     }
     View bottomNav() {
+        FrameLayout box = new FrameLayout(this);
+        box.setClipChildren(false); box.setClipToPadding(false);
+        FrameLayout.LayoutParams barLp = new FrameLayout.LayoutParams(-1, dp(72));
+        barLp.gravity = Gravity.BOTTOM;
+        box.addView(new NavBarView(), barLp);
         LinearLayout nav = row();
-        nav.setBackgroundColor(BG2);
-        nav.setPadding(dp(8), dp(6), dp(8), dp(10));
-        String[][] items = {{"list", "Mimpi", "ic_book"}, {"calendar", "Kalender", "ic_calendar"},
-                {"stats", "Pola", "ic_chart"}, {"settings", "Atur", "ic_settings"}};
-        for (final String[] it : items) {
-            LinearLayout cell = col(); cell.setGravity(Gravity.CENTER);
-            cell.setPadding(0, dp(6), 0, dp(4));
-            int res = getResources().getIdentifier(it[2], "drawable", getPackageName());
-            ImageView ic = icon(res, 24);
-            if (!it[0].equals(screen)) ic.setAlpha(0.7f);
-            cell.addView(ic);
-            TextView label = tv(it[1], 12, it[0].equals(screen) ? ACCENT : MUTED, it[0].equals(screen));
-            label.setGravity(Gravity.CENTER);
-            cell.addView(label);
-            cell.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    if ("list".equals(it[0])) { filterDate = null; showList(); }
-                    else if ("calendar".equals(it[0])) showCalendar();
-                    else if ("stats".equals(it[0])) showStats();
-                    else showSettings();
-                }
-            });
-            LinearLayout.LayoutParams p = lp(0, -2); p.weight = 1;
-            nav.addView(cell, p);
+        nav.setPadding(dp(8), 0, dp(8), dp(2));
+        String[] names = {"list", "calendar", "stats", "settings"};
+        String[] labels = {"Awal", "Jurnal", "Tren", "Atur"};
+        int[] icons = {R.drawable.ic_book, R.drawable.ic_calendar, R.drawable.ic_chart, R.drawable.ic_settings};
+        for (int i = 0; i < names.length; i++) {
+            if (i == 2) nav.addView(new View(this), lp(dp(76), dp(1)));
+            LinearLayout.LayoutParams p = lp(0, -1); p.weight = 1;
+            p.setMargins(dp(2), dp(4), dp(2), dp(4));
+            nav.addView(navCell(names[i], labels[i], icons[i]), p);
         }
-        return nav;
+        FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(-1, dp(72));
+        navLp.gravity = Gravity.BOTTOM;
+        box.addView(nav, navLp);
+        ImageView add = new ImageView(this);
+        add.setImageResource(R.drawable.ic_plus);
+        add.setColorFilter(Color.parseColor("#0B1026"));
+        add.setPadding(dp(15), dp(15), dp(15), dp(15));
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed},
+                fabBg(new int[]{Color.parseColor("#9D8CFF"), Color.parseColor("#7DD3FC")}));
+        bg.addState(new int[]{}, fabBg(new int[]{Color.parseColor("#B8A1FF"),
+                Color.parseColor("#9DB4FF"), Color.parseColor("#7DD3FC")}));
+        add.setBackground(bg);
+        add.setElevation(dp(8));
+        add.setOutlineProvider(new ViewOutlineProvider() {
+            public void getOutline(View v, Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+        });
+        add.setClickable(true); add.setFocusable(true);
+        add.setContentDescription("Catat mimpi");
+        add.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openEditor(null); }
+        });
+        FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(dp(60), dp(60));
+        fabLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        box.addView(add, fabLp);
+        TextView catat = tv("Catat", 12, ACCENT, true);
+        catat.setGravity(Gravity.CENTER);
+        catat.setClickable(true);
+        catat.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        catat.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openEditor(null); }
+        });
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(76), dp(24));
+        clp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        clp.bottomMargin = dp(4);
+        box.addView(catat, clp);
+        return box;
+    }
+    GradientDrawable fabBg(int[] colors) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        g.setShape(GradientDrawable.OVAL);
+        g.setStroke(dp(1), Color.argb(90, 205, 191, 255));
+        return g;
+    }
+    LinearLayout navCell(final String name, String label, int iconRes) {
+        boolean selected = name.equals(screen);
+        LinearLayout cell = col(); cell.setGravity(Gravity.CENTER);
+        cell.setPadding(0, dp(6), 0, dp(4));
+        StateListDrawable bg = new StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed}, round(CARD2, 16, 0));
+        bg.addState(new int[]{}, round(selected ? CARD2 : Color.TRANSPARENT, 16, 0));
+        cell.setBackground(bg); cell.setSelected(selected); cell.setClickable(true); cell.setFocusable(true);
+        cell.setContentDescription(label);
+        ImageView ic = icon(iconRes, 24);
+        ic.setColorFilter(selected ? ACCENT : MUTED);
+        cell.addView(ic);
+        TextView t = tv(label, 12, selected ? ACCENT : MUTED, selected);
+        t.setGravity(Gravity.CENTER); t.setMaxLines(1);
+        cell.addView(t);
+        cell.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if ("list".equals(name)) { filterDate = null; showList(); }
+                else if ("calendar".equals(name)) showCalendar();
+                else if ("stats".equals(name)) showStats();
+                else showSettings();
+            }
+        });
+        return cell;
+    }
+    class NavBarView extends View {
+        final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Path fillPath = new Path();
+        final Path topPath = new Path();
+        NavBarView() {
+            super(MainActivity.this);
+            fill.setColor(Color.parseColor("#171E3D")); fill.setStyle(Paint.Style.FILL);
+            stroke.setColor(LINE); stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(Math.max(1f, dp(1)));
+            stroke.setStrokeJoin(Paint.Join.ROUND); stroke.setStrokeCap(Paint.Cap.ROUND);
+        }
+        void topEdge(Path p, float w, float cx, float cr) {
+            // lekuk 92x42 di tengah untuk lingkaran Catat
+            p.quadTo(0, 0, cr, 0);
+            p.lineTo(cx - dp(46), 0);
+            p.quadTo(cx - dp(46), dp(42), cx, dp(42));
+            p.quadTo(cx + dp(46), dp(42), cx + dp(46), 0);
+            p.lineTo(w - cr, 0);
+            p.quadTo(w, 0, w, cr);
+        }
+        @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            float cx = w / 2f, cr = dp(24);
+            fillPath.reset(); topPath.reset();
+            fillPath.moveTo(0, h); fillPath.lineTo(0, cr);
+            topEdge(fillPath, w, cx, cr);
+            fillPath.lineTo(w, h); fillPath.close();
+            topPath.moveTo(0, cr);
+            topEdge(topPath, w, cx, cr);
+        }
+        @Override protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            c.drawPath(fillPath, fill);
+            c.drawPath(topPath, stroke);
+        }
     }
 
     // ---------- daftar mimpi ----------
@@ -291,15 +636,10 @@ public class MainActivity extends Activity {
         LinearLayout page = shell("Dreamify", dreams.isEmpty()
                 ? "Catat mimpimu sebelum hilang"
                 : dreams.size() + " mimpi tersimpan di HP ini");
-        // tombol catat cepat
-        Button add = btn("Catat mimpi sekarang", MOON, BG);
-        add.setTypeface(Typeface.DEFAULT_BOLD);
-        add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openEditor(null); } });
-        page.addView(add, lpM(-1, -2, 0, 18, 0, 4));
         if (prefs.getString("draft_story", "").length() > 0 || prefs.getString("draft_title", "").length() > 0) {
             Button draft = btn("Lanjutkan draf yang belum selesai", CARD2, ACCENT);
             draft.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openEditor("draft"); } });
-            page.addView(draft, lpM(-1, -2, 0, 8, 0, 4));
+            page.addView(draft, lpM(-1, -2, 0, 18, 0, 4));
         }
         // cari
         final EditText search = input("Cari judul, cerita, orang, tempat, simbol...", false);
@@ -385,7 +725,7 @@ public class MainActivity extends Activity {
             ImageView cloud = icon(R.drawable.ic_cloud, 64); cloud.setAlpha(0.7f);
             empty.addView(cloud);
             TextView t = tv(q.isEmpty() && filterDate == null && !filterBad && !filterRepeat && !filterLucid
-                    ? "Belum ada mimpi tersimpan.\nBegitu bangun, ketuk Catat mimpi sekarang dan tulis apa pun yang masih kamu ingat."
+                    ? "Belum ada mimpi tersimpan.\nBegitu bangun, ketuk tombol + di tengah bawah dan tulis apa pun yang masih kamu ingat."
                     : "Tidak ada mimpi yang cocok.", 15, TEXT2, false);
             t.setGravity(Gravity.CENTER);
             empty.addView(t, lpM(-1, -2, 12, 14, 12, 0));
@@ -480,10 +820,12 @@ public class MainActivity extends Activity {
         page.addView(tv("Cerita mimpi", 13, MUTED, true), lpM(-1, -2, 0, 18, 0, 6));
         inStory = input("Semalam aku bermimpi...", true);
         inStory.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        inStory.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(100000)});
         inStory.setText(d != null ? d.optString("story") : (fromDraft ? prefs.getString("draft_story", "") : ""));
         page.addView(inStory);
         page.addView(tv("Judul (boleh kosong)", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
         inTitle = input("Contoh: Terbang di atas sawah", false);
+        inTitle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
         inTitle.setText(d != null ? d.optString("title") : (fromDraft ? prefs.getString("draft_title", "") : ""));
         page.addView(inTitle);
 
@@ -524,14 +866,17 @@ public class MainActivity extends Activity {
 
         page.addView(tv("Orang yang muncul", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
         inPeople = input("Contoh: Ibu, Glenn", false);
+        inPeople.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
         inPeople.setText(d != null ? d.optString("people") : (fromDraft ? prefs.getString("draft_people", "") : ""));
         page.addView(inPeople);
         page.addView(tv("Tempat", 13, MUTED, true), lpM(-1, -2, 0, 14, 0, 6));
         inPlace = input("Contoh: rumah lama, pantai", false);
+        inPlace.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
         inPlace.setText(d != null ? d.optString("place") : (fromDraft ? prefs.getString("draft_place", "") : ""));
         page.addView(inPlace);
         page.addView(tv("Simbol / benda yang menonjol", 13, MUTED, true), lpM(-1, -2, 0, 14, 0, 6));
         inSymbols = input("Contoh: bulan, kunci, air", false);
+        inSymbols.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
         inSymbols.setText(d != null ? d.optString("symbols") : (fromDraft ? prefs.getString("draft_symbols", "") : ""));
         page.addView(inSymbols);
 
@@ -607,19 +952,33 @@ public class MainActivity extends Activity {
             .putString("draft_emotion", edEmotion)
             .putBoolean("draft_bad", edBad).putBoolean("draft_repeat", edRepeat).putBoolean("draft_lucid", edLucid)
             .putLong("draft_date", edDate)
-            .apply();
+            .putLong("draft_updated", System.currentTimeMillis())
+            .commit();
+        long nowMs = System.currentTimeMillis();
+        if (nowMs - lastDraftSync > 2000) { lastDraftSync = nowMs; saveDreamsQuiet(); }
+    }
+    void saveDreamsQuiet() {
+        try {
+            byte[] bytes = mainJson().getBytes(StandardCharsets.UTF_8);
+            File ext = mainFile();
+            if (ext != null) writeAtomic(ext, bytes);
+            writeAtomic(internalFile(), bytes);
+        } catch (Exception ignored) {}
     }
     void clearDraft() {
         prefs.edit().remove("draft_id").remove("draft_title").remove("draft_story").remove("draft_people")
             .remove("draft_place").remove("draft_symbols").remove("draft_emotion")
-            .remove("draft_bad").remove("draft_repeat").remove("draft_lucid").remove("draft_date").apply();
+            .remove("draft_bad").remove("draft_repeat").remove("draft_lucid").remove("draft_date")
+            .putLong("draft_updated", System.currentTimeMillis()).commit();
+        saveDreamsQuiet();
     }
     void saveEditor() {
         String story = inStory.getText().toString().trim();
         if (story.isEmpty()) { toast("Tulis dulu cerita mimpinya, walau cuma sebaris"); return; }
         try {
-            JSONObject d = editingId == null ? new JSONObject() : findDream(editingId);
-            if (d == null) d = new JSONObject();
+            JSONObject found = editingId == null ? null : findDream(editingId);
+            String beforeEdit = found == null ? null : found.toString();
+            JSONObject d = found == null ? new JSONObject() : found;
             long now = System.currentTimeMillis();
             if (!d.has("id")) { d.put("id", UUID.randomUUID().toString()); d.put("createdAt", now); }
             d.put("title", inTitle.getText().toString().trim());
@@ -634,7 +993,11 @@ public class MainActivity extends Activity {
             boolean isNew = editingId == null || findDream(editingId) == null;
             if (isNew) dreams.add(0, d);
             sortDreams();
-            if (!saveDreams()) { if (isNew) dreams.remove(d); return; }
+            if (!saveDreams()) {
+                if (isNew) dreams.remove(d);
+                else if (beforeEdit != null) { dreams.remove(d); dreams.add(new JSONObject(beforeEdit)); sortDreams(); }
+                return;
+            }
             clearDraft(); filterDate = null; query = "";
             toast("Mimpi tersimpan");
             showDetail(d.optString("id"));
@@ -836,41 +1199,139 @@ public class MainActivity extends Activity {
     }
 
     // ---------- pengaturan, cadangan, PIN ----------
+    LinearLayout settingCard(LinearLayout page, String label) {
+        TextView t = tv(label, 12, MUTED, true);
+        t.setLetterSpacing(0.08f);
+        page.addView(t, lpM(-1, -2, 4, 24, 0, 8));
+        LinearLayout card = col();
+        card.setBackground(round(Color.parseColor("#171E3D"), 20, LINE));
+        card.setPadding(0, dp(6), 0, dp(6));
+        page.addView(card);
+        return card;
+    }
+    void settingDivider(LinearLayout card) {
+        View d = new View(this);
+        d.setBackgroundColor(LINE);
+        card.addView(d, lpM(-1, dp(1), 68, 0, 0, 0));
+    }
+    void settingRow(LinearLayout card, int iconRes, String title, String desc,
+                    String trailing, int trailingColor, View.OnClickListener click) {
+        LinearLayout r = row();
+        r.setPadding(dp(14), dp(12), dp(14), dp(12));
+        r.setMinimumHeight(dp(68));
+        LinearLayout box = col(); box.setGravity(Gravity.CENTER);
+        box.setBackground(round(CARD2, 12, 0));
+        box.addView(icon(iconRes, 22));
+        r.addView(box, lp(dp(40), dp(40)));
+        LinearLayout texts = col(); texts.setPadding(dp(14), 0, dp(8), 0);
+        texts.addView(tv(title, 15, TEXT, true));
+        if (desc != null) texts.addView(tv(desc, 13, MUTED, false));
+        LinearLayout.LayoutParams tp = lp(0, -2); tp.weight = 1;
+        r.addView(texts, tp);
+        if (trailing != null) r.addView(tv(trailing, 13, trailingColor, true));
+        if (click != null) {
+            ImageView ch = icon(R.drawable.ic_chevron, 18); ch.setColorFilter(MUTED); r.addView(ch);
+            r.setOnClickListener(click);
+            r.setClickable(true); r.setFocusable(true);
+            r.setContentDescription(title + (desc == null ? "" : ". " + desc));
+        }
+        card.addView(r);
+    }
+    String appVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return ""; }
+    }
     void showSettings() {
         if (lockedOut()) { showLock(); return; }
-        LinearLayout page = shell("Pengaturan", "Data tersimpan hanya di HP ini");
-        page.addView(tv("Cadangan dan pemulihan", 17, TEXT, true), lpM(-1, -2, 0, 20, 0, 6));
-        page.addView(tv("Simpan file cadangan ke folder pilihanmu, bisa dipulihkan di HP ini atau HP lain. Cadangan JSON biasa tidak terenkripsi; cadangan terenkripsi memakai kata sandi pilihanmu dan hanya bisa dibuka dengan kata sandi itu.", 13, TEXT2, false));
-        Button backup = btn("Buat file cadangan (JSON)", BTN, TEXT);
-        backup.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startCreate("dreamify-cadangan.json", "application/json", REQ_BACKUP); } });
-        page.addView(backup, lpM(-1, -2, 0, 12, 0, 8));
-        Button backupEnc = btn("Buat cadangan terenkripsi (kata sandi)", CARD2, MOON);
-        backupEnc.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { backupPasswordDialog(); } });
-        page.addView(backupEnc, lpM(-1, -2, 0, 0, 0, 8));
-        Button restore = btn("Pulihkan dari file cadangan", CARD2, ACCENT);
-        restore.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("*/*");
-                try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { toast("Pemilih file tidak tersedia di HP ini"); }
-            }
-        });
-        page.addView(restore, lpM(-1, -2, 0, 0, 0, 8));
-        Button export = btn("Ekspor semua mimpi (TXT)", CARD2, ACCENT);
-        export.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { startCreate("dreamify-mimpi.txt", "text/plain", REQ_EXPORT); } });
-        page.addView(export, lpM(-1, -2, 0, 0, 0, 8));
+        LinearLayout page = shell("Pengaturan", dreams.size() + " mimpi tersimpan di HP ini");
 
-        page.addView(tv("Kunci PIN", 17, TEXT, true), lpM(-1, -2, 0, 22, 0, 6));
-        page.addView(tv(hasPin()
-                ? "PIN aktif. Dreamify terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang. Tanpa akun, PIN yang lupa tidak bisa direset."
-                : "PIN belum aktif. Aktifkan bila ingin mimpi hanya bisa dibuka olehmu. Tanpa akun, PIN yang lupa tidak bisa direset, jadi buat file cadangan dulu.", 13, TEXT2, false));
-        Button pinBtn = btn(hasPin() ? "Ganti atau matikan PIN" : "Aktifkan PIN", CARD2, MOON);
-        pinBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { pinDialog(); } });
-        page.addView(pinBtn, lpM(-1, -2, 0, 12, 0, 8));
+        LinearLayout sec = settingCard(page, "KEAMANAN");
+        settingRow(sec, R.drawable.ic_lock, "Kunci PIN",
+                "Mengunci tampilan aplikasi saat dibuka dan setelah lebih dari 1 menit di latar belakang. PIN tidak mengenkripsi file data.",
+                hasPin() ? "Aktif" : "Belum aktif", hasPin() ? MOON : MUTED,
+                new View.OnClickListener() { public void onClick(View v) { pinDialog(); } });
+        TextView pinNote = tv("Tanpa akun, PIN yang lupa tidak bisa direset. Buat file cadangan dulu sebelum mengaktifkan PIN.", 12, MUTED, false);
+        page.addView(pinNote, lpM(-1, -2, 4, 8, 4, 0));
 
-        page.addView(tv("Tentang Dreamify", 17, TEXT, true), lpM(-1, -2, 0, 22, 0, 6));
-        page.addView(tv("Dreamify adalah pencatat mimpi pribadi: tanpa akun, tanpa internet, tanpa iklan, tanpa pembayaran. Tafsir mimpi tidak disediakan karena arti mimpi bersifat pribadi; pola di tab Pola berasal dari catatanmu sendiri.", 13, TEXT2, false));
+        LinearLayout data = settingCard(page, "DATA");
+        settingRow(data, R.drawable.ic_backup, "File data utama",
+                mainPathText() + "\nSemua mimpi dan draf ada di satu file ini. Salin file ini lewat file manager untuk backup, lalu pulihkan dari file yang sama.",
+                externalActive ? "Aktif" : "Internal", externalActive ? MINT : CORAL, null);
+        if (!storageNote.isEmpty()) {
+            TextView note = tv(storageNote, 12, CORAL, false);
+            note.setPadding(dp(68), 0, dp(14), dp(10));
+            data.addView(note);
+        }
+        settingDivider(data);
+        settingRow(data, R.drawable.ic_lock, "Cadangan terenkripsi",
+                "Dilindungi kata sandi pilihanmu, paling aman untuk disimpan di luar HP.",
+                "Disarankan", MOON,
+                new View.OnClickListener() { public void onClick(View v) { backupPasswordDialog(); } });
+        settingDivider(data);
+        settingRow(data, R.drawable.ic_backup, "Cadangan JSON",
+                "Tanpa enkripsi, mudah dipulihkan di HP ini atau HP lain.",
+                null, MUTED,
+                new View.OnClickListener() { public void onClick(View v) { startCreate("dreamify-cadangan.json", "application/json", REQ_BACKUP); } });
+        settingDivider(data);
+        settingRow(data, R.drawable.ic_restore, "Pulihkan cadangan",
+                "Gabung atau timpa data sekarang, termasuk dari file data utama.",
+                null, MUTED,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        i.addCategory(Intent.CATEGORY_OPENABLE);
+                        i.setType("*/*");
+                        try { startActivityForResult(i, REQ_RESTORE); }
+                        catch (Exception e) { toast("Pemilih file tidak tersedia di HP ini"); }
+                    }
+                });
+        settingDivider(data);
+        settingRow(data, R.drawable.ic_export, "Ekspor TXT",
+                "Untuk dibaca, tidak bisa dipulihkan.",
+                null, MUTED,
+                new View.OnClickListener() { public void onClick(View v) { startCreate("dreamify-mimpi.txt", "text/plain", REQ_EXPORT); } });
+        TextView warn = tv("Penting: file data utama tidak terenkripsi dan bisa dibaca atau diganti lewat file manager tanpa membuka PIN. File itu juga ikut terhapus bila aplikasi di-uninstall atau datanya dibersihkan. Buat cadangan terenkripsi terpisah, misalnya ke folder Download.", 12, MUTED, false);
+        page.addView(warn, lpM(-1, -2, 4, 8, 4, 0));
+
+        LinearLayout help = settingCard(page, "BANTUAN");
+        settingRow(help, R.drawable.ic_book, "Cara backup dan restore",
+                "Salin file data utama, atau buat cadangan, lalu pulihkan dari file itu.",
+                null, MUTED,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        track(new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Cara backup dan restore")
+                            .setMessage("Semua mimpi dan draf ada di satu file:\n" + mainPathText()
+                                + "\n\nBackup lewat HP: buka file manager, salin file dreamify.json itu ke folder lain, misalnya Download.\n\nRestore: di Pengaturan pilih Pulihkan cadangan, lalu pilih file salinan tadi. File data utama juga bisa langsung dipilih.\n\nUntuk keamanan lebih, buat Cadangan terenkripsi dan simpan kata sandinya baik-baik.")
+                            .setPositiveButton("Mengerti", null).show());
+                    }
+                });
+        settingDivider(help);
+        settingRow(help, R.drawable.ic_moon, "Tentang Dreamify",
+                "Tanpa akun, tanpa internet, tanpa iklan. Pola berasal dari catatanmu sendiri.",
+                appVersion(), TEXT2, null);
+
+        LinearLayout danger = settingCard(page, "ZONA BERBAHAYA");
+        settingRow(danger, R.drawable.ic_trash, "Hapus semua mimpi",
+                "Menghapus semua mimpi dan draf dari file data utama. Tidak bisa dikembalikan kecuali punya cadangan.",
+                null, CORAL,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        track(new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Hapus semua mimpi?")
+                            .setMessage(dreams.size() + " mimpi dan draf akan dihapus dari file data utama. Buat cadangan dulu bila masih dibutuhkan.")
+                            .setNegativeButton("Batal", null)
+                            .setPositiveButton("Hapus semua", new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface di, int w) {
+                                    List<JSONObject> old = new ArrayList<>(dreams);
+                                    dreams.clear();
+                                    clearDraft();
+                                    if (saveDreams()) { toast("Semua mimpi dihapus"); showSettings(); }
+                                    else { dreams.addAll(old); sortDreams(); }
+                                }
+                            }).show());
+                    }
+                });
         setScreen("settings", page, true);
     }
     void startCreate(String name, String type, int req) {
@@ -882,16 +1343,7 @@ public class MainActivity extends Activity {
             startActivityForResult(i, req);
         } catch (Exception e) { toast("Pemilih file tidak tersedia di HP ini"); }
     }
-    String backupJson() throws Exception {
-        JSONObject root = new JSONObject();
-        root.put("app", "Dreamify");
-        root.put("version", 1);
-        root.put("exportedAt", new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.US).format(new Date()));
-        JSONArray a = new JSONArray();
-        for (JSONObject d : dreams) a.put(d);
-        root.put("dreams", a);
-        return root.toString(2);
-    }
+    String backupJson() throws Exception { return mainJson(); }
     String exportTxt() {
         StringBuilder sb = new StringBuilder();
         sb.append("Dreamify - Catatan Mimpi\n");
@@ -913,7 +1365,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (result != RESULT_OK || data == null || data.getData() == null) { pendingBackupPassword = null; return; }
         if (hasPin() && pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60000) {
             toast("Dreamify terkunci, buka PIN dulu lalu ulangi");
             showLock(); return;
@@ -933,9 +1385,9 @@ public class MainActivity extends Activity {
                 if (in == null) throw new Exception("file tidak bisa dibuka");
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 byte[] chunk = new byte[8192]; int n; long total = 0;
-                while ((n = in.read(chunk)) > 0) {
+                while ((n = in.read(chunk)) != -1) {
                     total += n;
-                    if (total > 10L * 1024 * 1024) { in.close(); throw new Exception("File terlalu besar"); }
+                    if (total > 20L * 1024 * 1024) { in.close(); throw new Exception("File terlalu besar"); }
                     bos.write(chunk, 0, n);
                 }
                 in.close();
@@ -950,45 +1402,20 @@ public class MainActivity extends Activity {
         try {
             JSONObject probe = new JSONObject(text);
             if (probe.optBoolean("encrypted")) { restorePasswordDialog(probe); return; }
-        } catch (Exception ignored) {}
-        final List<JSONObject> incoming = new ArrayList<>();
+        } catch (StackOverflowError e) { toast("File cadangan tidak valid, data sekarang tidak diubah"); return; }
+        catch (Exception ignored) {}
+        final List<JSONObject> incoming;
+        final JSONObject incomingDraft;
+        final boolean isMainFile;
         try {
             JSONObject root = new JSONObject(text);
             if (!"Dreamify".equals(root.optString("app"))) { toast("Ini bukan file cadangan Dreamify"); return; }
             Object ver = root.opt("version");
             if (!(ver instanceof Number) || ((Number) ver).doubleValue() != 1.0) { toast("Versi cadangan tidak didukung"); return; }
-            JSONArray a = root.getJSONArray("dreams");
-            if (a.length() > 5000) { toast("File berisi terlalu banyak mimpi"); return; }
-            Set<String> seen = new HashSet<>();
-            long now = System.currentTimeMillis();
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject src = a.getJSONObject(i);
-                JSONObject d = new JSONObject();
-                String id = strictStr(src, "id", 100);
-                String story = strictStr(src, "story", 100000);
-                if (id.trim().isEmpty() || story.trim().isEmpty()) throw new Exception("Ada mimpi rusak di file");
-                if (!seen.add(id)) throw new Exception("Ada id ganda di file");
-                d.put("id", id); d.put("story", story);
-                d.put("title", strictStr(src, "title", 500));
-                d.put("people", strictStr(src, "people", 1000));
-                d.put("place", strictStr(src, "place", 1000));
-                d.put("symbols", strictStr(src, "symbols", 1000));
-                String emo = strictStr(src, "emotion", 50);
-                boolean emoOk = emo.isEmpty();
-                for (String e : EMOTIONS) if (e.equals(emo)) emoOk = true;
-                d.put("emotion", emoOk ? emo : "");
-                d.put("bad", strictBool(src, "bad"));
-                d.put("repeat", strictBool(src, "repeat"));
-                d.put("lucid", strictBool(src, "lucid"));
-                long dd = strictLong(src, "dreamDate", now);
-                if (dd < 0 || dd > now + 7L * 24 * 3600 * 1000) dd = now;
-                d.put("dreamDate", dd);
-                long ua = strictLong(src, "updatedAt", dd);
-                if (ua < 0 || ua > now) ua = Math.min(dd, now);
-                d.put("updatedAt", ua);
-                d.put("createdAt", Math.min(strictLong(src, "createdAt", dd), now));
-                incoming.add(d);
-            }
+            isMainFile = "dreamify-main".equals(root.optString("format"));
+            incoming = parseDreamArray(root.getJSONArray("dreams"));
+            incomingDraft = (root.has("draft") && !root.isNull("draft")) ? root.getJSONObject("draft") : null;
+            if (incomingDraft != null && !validDraft(incomingDraft)) throw new Exception("draf rusak");
         } catch (StackOverflowError e) {
             toast("File cadangan tidak valid, data sekarang tidak diubah");
             return;
@@ -996,7 +1423,7 @@ public class MainActivity extends Activity {
             toast("File cadangan tidak valid, data sekarang tidak diubah");
             return;
         }
-        if (incoming.isEmpty()) { toast("File cadangan kosong, tidak ada yang dipulihkan"); return; }
+        if (incoming.isEmpty() && !dreams.isEmpty()) { toast("File cadangan kosong, data sekarang tidak ditimpa"); return; }
         int dup = 0;
         for (JSONObject d : incoming) if (findDream(d.optString("id")) != null) dup++;
         track(new AlertDialog.Builder(this)
@@ -1006,16 +1433,18 @@ public class MainActivity extends Activity {
             .setNegativeButton("Batal", null)
             .setNeutralButton("Timpa", new android.content.DialogInterface.OnClickListener() {
                 public void onClick(android.content.DialogInterface di, int w) {
-                    snapshotBeforeRestore();
+                    if (!snapshotBeforeRestore()) { toast("Snapshot gagal, restore dibatalkan"); return; }
                     List<JSONObject> old = new ArrayList<>(dreams);
                     dreams.clear(); dreams.addAll(incoming); sortDreams();
-                    if (saveDreams()) { clearDraft(); filterDate = null; query = ""; toast("Data ditimpa dari cadangan"); showList(); }
+                    if (saveDreams()) { if (incomingDraft != null) { applyDraft(incomingDraft); saveDreamsQuiet(); } else clearDraft(); filterDate = null; query = ""; toast("Data ditimpa dari cadangan"); showList(); }
                     else { dreams.clear(); dreams.addAll(old); sortDreams(); }
                 }
             })
             .setPositiveButton("Gabungkan", new android.content.DialogInterface.OnClickListener() {
                 public void onClick(android.content.DialogInterface di, int w) {
-                    snapshotBeforeRestore();
+                    if (!snapshotBeforeRestore()) { toast("Snapshot gagal, restore dibatalkan"); return; }
+                    if (dreams.size() + incoming.size() > 5000) { toast("Hasil gabungan terlalu banyak, restore dibatalkan"); return; }
+                    List<JSONObject> beforeMerge = new ArrayList<>(dreams);
                     int added = 0, updated = 0;
                     for (JSONObject d : incoming) {
                         JSONObject old = findDream(d.optString("id"));
@@ -1026,10 +1455,11 @@ public class MainActivity extends Activity {
                     }
                     sortDreams();
                     if (saveDreams()) {
+                        if (incomingDraft != null) { applyDraft(incomingDraft); saveDreamsQuiet(); }
                         filterDate = null; query = "";
                         toast("Selesai: " + added + " ditambah, " + updated + " diperbarui");
                         showList();
-                    }
+                    } else { dreams.clear(); dreams.addAll(beforeMerge); sortDreams(); }
                 }
             }).show());
     }
@@ -1054,11 +1484,11 @@ public class MainActivity extends Activity {
         if (!(v instanceof Number)) throw new Exception("tipe salah");
         return ((Number) v).longValue();
     }
-    void snapshotBeforeRestore() {
+    boolean snapshotBeforeRestore() {
         try {
-            FileOutputStream out = new FileOutputStream(new File(getFilesDir(), "cadangan-sebelum-restore.json"));
-            out.write(backupJson().getBytes(StandardCharsets.UTF_8)); out.close();
-        } catch (Exception ignored) {}
+            return writeAtomic(new File(getFilesDir(), "cadangan-sebelum-restore.json"),
+                    backupJson().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) { return false; }
     }
 
     String encryptedBackupJson(String password) throws Exception {
@@ -1113,9 +1543,11 @@ public class MainActivity extends Activity {
             .setPositiveButton("Buka", new android.content.DialogInterface.OnClickListener() {
                 public void onClick(android.content.DialogInterface di, int w) {
                     try {
+                        if (!"Dreamify".equals(probe.optString("app"))) throw new Exception("bukan Dreamify");
                         byte[] salt = Base64.decode(probe.getString("salt"), Base64.NO_WRAP);
                         byte[] iv = Base64.decode(probe.getString("iv"), Base64.NO_WRAP);
                         byte[] enc = Base64.decode(probe.getString("data"), Base64.NO_WRAP);
+                        if (salt.length != 16 || iv.length != 12 || enc.length == 0) throw new Exception("amplop rusak");
                         javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
                         cipher.init(javax.crypto.Cipher.DECRYPT_MODE, deriveKey(pw.getText().toString(), salt),
                                 new javax.crypto.spec.GCMParameterSpec(128, iv));
@@ -1190,6 +1622,7 @@ public class MainActivity extends Activity {
             }).show());
     }
     void showLock() {
+        pendingBackupPassword = null;
         unlocked = false;
         if (activeDialog != null && activeDialog.isShowing()) activeDialog.dismiss();
         activeDialog = null;
