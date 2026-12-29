@@ -8,6 +8,9 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
 - Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
 - Detail mimpi, ubah, dan hapus dengan konfirmasi.
+- Tombol Berikutnya di editor membuka 4 pertanyaan: bagaimana tidurmu, seberapa jelas mimpimu, bagaimana suasana mimpimu, dan apakah mimpi ini lucid. Lewati mengosongkan jawaban langkah itu (tidak mengisi metadata bawaan), dan pilihan terpilih bisa diketuk lagi untuk dibatalkan.
+- Streak di tab Tren (saat ini, terpanjang, 7 hari terakhir) dihitung dari hari mencatat, bukan tanggal mimpi, jadi mengubah tanggal mimpi tidak menaikkan streak.
+- Pengaturan berkategori Jurnal, Preferensi, Keamanan, Data, Dukungan & Umpan Balik (Apa yang Baru, FAQ, cara backup/restore, Bagikan aplikasi, Tentang, Versi), dan Zona Berbahaya. Hapus semua mimpi menyimpan snapshot `dreamify-sebelum-hapus-semua.json` dulu sebelum menghapus.
 - Kalender mimpi: tanggal berwarna berarti ada mimpi, ketuk untuk melihatnya.
 - Tab Pola: total mimpi, rata-rata per minggu, mimpi bulan ini, hari tercatat, jumlah dan persentase mimpi tidak nyaman/berulang/sadar, tren 6 bulan terakhir, serta perasaan, simbol, orang, dan tempat yang paling sering muncul. Bila catatan di bawah 10, aplikasi mengingatkan polanya belum tentu jelas.
 - Satu file data utama di `Android/data/id.faygo.dreamify/files/dreamify.json` berisi semua mimpi dan draf. Salin file itu lewat file manager untuk backup, dan file yang sama bisa dipulihkan lagi. PIN tidak masuk file itu.
@@ -39,6 +42,7 @@ Butuh JDK 17 dan Android SDK (platform android-34, build-tools 34.0.0), lalu:
 
 ```bash
 export ANDROID_HOME="$HOME/workspace/tools/android-sdk"  # sesuaikan
+export DREAMIFY_KS_PASS="kata sandi keystore lokalmu"
 ./build.sh
 ```
 
@@ -47,7 +51,7 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 ## Struktur proyek
 
 - `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
-- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.1.0
+- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.2.0
 - `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
 - `app/src/main/res/values/styles.xml` - tema malam
 - `build.sh` - skrip build APK
