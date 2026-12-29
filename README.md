@@ -8,13 +8,17 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
 - Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
 - Detail mimpi, ubah, dan hapus dengan konfirmasi.
-- Tombol Berikutnya di editor membuka 4 pertanyaan: bagaimana tidurmu, seberapa jelas mimpimu, bagaimana suasana mimpimu, dan apakah mimpi ini lucid. Lewati mengosongkan jawaban langkah itu (tidak mengisi metadata bawaan), dan pilihan terpilih bisa diketuk lagi untuk dibatalkan.
+- Editor hanya berisi tanggal (paling atas), judul di bawahnya, lalu cerita mimpi di bawah judul.
+- Tombol Berikutnya membuka 7 langkah berikon mimpi: bagaimana tidurmu, seberapa jelas mimpimu, bagaimana suasana mimpimu, apakah mimpi ini sadar (lucid), perasaan saat bangun, tanda mimpi, lalu detail orang/tempat/simbol. Lewati mengosongkan jawaban langkah itu, pilihan terpilih bisa diketuk lagi untuk dibatalkan.
+- Tiap catatan bisa diberi background gambar pilihan sendiri dari editor atau detail. Gambar diperkecil dan disimpan di Android/data/id.faygo.dreamify/files/backgrounds, tidak ikut cadangan JSON/terenkripsi; restore di HP lain perlu memilih lagi atau menyalin folder backgrounds manual.
+- Screenshot tidak dilarang dan pratinjau jendela aplikasi (recent apps) tampil normal.
+- Mode gelap dan terang di Pengaturan > Preferensi, berganti dengan animasi circular reveal, pilihan tersimpan.
 - Streak di tab Tren (saat ini, terpanjang, 7 hari terakhir) dihitung dari hari mencatat, bukan tanggal mimpi, jadi mengubah tanggal mimpi tidak menaikkan streak.
-- Pengaturan berkategori Jurnal, Preferensi, Keamanan, Data, Dukungan & Umpan Balik (Apa yang Baru, FAQ, cara backup/restore, Bagikan aplikasi, Tentang, Versi), dan Zona Berbahaya. Hapus semua mimpi menyimpan snapshot `dreamify-sebelum-hapus-semua.json` dulu sebelum menghapus.
+- Pengaturan berkategori Jurnal, Preferensi, Keamanan, Data, Dukungan & Umpan Balik (Apa yang Baru, FAQ, cara backup/restore, Bagikan info aplikasi, Tentang, Versi), dan Zona Berbahaya. Hapus semua mimpi menyimpan snapshot `dreamify-sebelum-hapus-semua.json` dulu sebelum menghapus.
 - Kalender mimpi: tanggal berwarna berarti ada mimpi, ketuk untuk melihatnya.
 - Tab Pola: total mimpi, rata-rata per minggu, mimpi bulan ini, hari tercatat, jumlah dan persentase mimpi tidak nyaman/berulang/sadar, tren 6 bulan terakhir, serta perasaan, simbol, orang, dan tempat yang paling sering muncul. Bila catatan di bawah 10, aplikasi mengingatkan polanya belum tentu jelas.
 - Satu file data utama di `Android/data/id.faygo.dreamify/files/dreamify.json` berisi semua mimpi dan draf. Salin file itu lewat file manager untuk backup, dan file yang sama bisa dipulihkan lagi. PIN tidak masuk file itu.
-- Cadangan JSON ke file pilihanmu dan pemulihan dari file cadangan, dengan pilihan Gabungkan atau Timpa. File yang rusak atau bukan cadangan Dreamify ditolak tanpa mengubah data sekarang.
+- Cadangan terenkripsi kata sandi (AES-GCM) dan cadangan JSON ke file pilihanmu. Draf belum selesai tidak ikut cadangan JSON/terenkripsi; draf hanya ada di file data utama. dan pemulihan dari file cadangan, dengan pilihan Gabungkan atau Timpa. File yang rusak atau bukan cadangan Dreamify ditolak tanpa mengubah data sekarang.
 - Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan).
 - Kunci PIN opsional 4-6 digit, tersimpan sebagai hash PBKDF2 + salt, bukan PIN asli. Aplikasi terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang.
 - Desain malam lembut ungu/biru gelap dengan ikon vektor bulan dan awan, ramah mata saat baru bangun. Tanpa emoji, semua ikon gambar vektor.
@@ -25,13 +29,13 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 2. Ketuk file-nya di HP, izinkan pemasangan dari sumber ini bila diminta Android.
 3. Buka Dreamify, ketuk tombol + Catat di tengah navbar bawah.
 
-Syarat: Android 6.0 (API 23) ke atas, termasuk vivo Android 10.
+Syarat: Android 6.0 (API 23) ke atas, termasuk vivo Android 10. Catatan: PIN dan cadangan terenkripsi butuh Android 8.0 (API 26) ke atas.
 
 ## Cadangan dan pemulihan
 
 - Cara paling gampang: salin `Android/data/id.faygo.dreamify/files/dreamify.json` lewat file manager ke folder lain. Atau buka tab Atur, ketuk "Cadangan JSON", pilih folder tujuan. Simpan file itu di tempat aman, misalnya folder unduhan, kartu memori, atau kirim ke penyimpanan awanmu sendiri.
 - Untuk memulihkan: tab Atur, "Pulihkan cadangan", pilih file JSON-nya, lalu pilih Gabungkan (disarankan) atau Timpa.
-- File cadangan tidak terenkripsi dan bisa dibaca siapa pun yang memegang file-nya. PIN hanya mengunci aplikasi, bukan file cadangan.
+- Cadangan JSON dan file data utama tidak terenkripsi dan bisa dibaca siapa pun yang memegang file-nya. PIN hanya mengunci aplikasi, bukan file. Cadangan terenkripsi hanya bisa dibuka dengan kata sandinya. Snapshot sebelum hapus semua juga tidak terenkripsi.
 - PIN yang lupa tidak bisa direset karena tidak ada akun. Jalan satu-satunya adalah menghapus data aplikasi lalu memulihkan dari file cadangan. Karena itu buat cadangan sebelum mengaktifkan PIN.
 
 ## Membangun dari kode sumber
@@ -51,7 +55,7 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 ## Struktur proyek
 
 - `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
-- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.2.0
+- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.3.0
 - `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
 - `app/src/main/res/values/styles.xml` - tema malam
 - `build.sh` - skrip build APK

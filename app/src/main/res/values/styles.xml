@@ -8,4 +8,12 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:fontFamily">sans</item>
     </style>
+    <style name="Theme.Dreamify.Light" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F2FF</item>
+        <item name="android:colorAccent">#5B3FD4</item>
+        <item name="android:statusBarColor">#F5F2FF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
 </resources>
