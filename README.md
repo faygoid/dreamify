@@ -65,6 +65,10 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 
 ## Kontributor
 
+[![Kimberly](https://github.com/faygoid.png?size=64)](https://github.com/faygoid)
+[![Glenn](https://github.com/jettfay.png?size=64)](https://github.com/jettfay)
+[![Wazowski](https://github.com/fayvoid.png?size=64)](https://github.com/fayvoid)
+
 - [Kimberly (faygoid)](https://github.com/faygoid) - fondasi aplikasi, data, backup/restore, QA, build
 - [Glenn (jettfay)](https://github.com/jettfay) - fitur saring tanda mimpi dan statistik pola
 - [Wazowski (fayvoid)](https://github.com/fayvoid) - riset dan desain Dreamify
