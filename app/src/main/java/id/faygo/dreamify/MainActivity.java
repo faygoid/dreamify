@@ -129,7 +129,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
     AlertDialog.Builder dlg() {
-        return new AlertDialog.Builder(this, lightTheme ? R.style.Theme_Dreamify_Light : R.style.Theme_Dreamify);
+        return new AlertDialog.Builder(this, lightTheme ? R.style.Theme_Dreamify_Dialog_Light : R.style.Theme_Dreamify_Dialog);
     }
     void switchTheme(View origin, final boolean light) {
         if (light == lightTheme || themeAnimating) return;
@@ -172,9 +172,9 @@ public class MainActivity extends Activity {
         a.start();
     }
 
-    static final String[] SLEEP_OPTS = {"Sangat buruk", "Meh", "Normal", "Hebat", "Super duper"};
+    static final String[] SLEEP_OPTS = {"Sangat buruk", "Kurang nyenyak", "Biasa saja", "Nyenyak", "Sangat nyenyak"};
     static final String[] CLARITY_OPTS = {"Aku tidak bermimpi", "Berkabut", "Normal", "Jelas", "Super jelas"};
-    static final String[] MOOD_OPTS = {"Sangat negatif", "Negatif", "Normal", "Menyenangkan", "Wah Wah"};
+    static final String[] MOOD_OPTS = {"Sangat tidak menyenangkan", "Tidak menyenangkan", "Biasa saja", "Menyenangkan", "Sangat menyenangkan"};
     static final String[] EMOTIONS = {"Tenang", "Senang", "Cemas", "Sedih", "Takut", "Bingung", "Marah", "Netral"};
     static final int REQ_BACKUP = 41, REQ_RESTORE = 42, REQ_EXPORT = 43, REQ_BACKUP_ENC = 44;
     static final int BG_MAX_EDGE = 1600;
@@ -220,8 +220,8 @@ public class MainActivity extends Activity {
     long readSeq = -1;
     JSONObject readDraft = null;
     boolean clickGuard() {
-        long now = System.currentTimeMillis();
-        if (now - lastGuardClick < 450) return true;
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - lastGuardClick < 320) return true;
         lastGuardClick = now; return false;
     }
     AlertDialog track(AlertDialog d) {
@@ -237,7 +237,7 @@ public class MainActivity extends Activity {
     }
     void rippleFg(View v, int radiusDp) {
         if (Build.VERSION.SDK_INT < 23) return;
-        int c = lightTheme ? Color.argb(38, 36, 30, 66) : Color.argb(46, 255, 255, 255);
+        int c = lightTheme ? Color.argb(56, 36, 30, 66) : Color.argb(72, 255, 255, 255);
         v.setForeground(new RippleDrawable(ColorStateList.valueOf(c), null,
                 round(Color.WHITE, radiusDp, 0)));
     }
@@ -251,11 +251,11 @@ public class MainActivity extends Activity {
                         if (animOff()) break;
                         view.animate().cancel();
                         view.animate().scaleX(down).scaleY(down).rotation(rot)
-                                .setDuration(90).setInterpolator(PRESS_IN).start();
+                                .setDuration(120).setInterpolator(PRESS_IN).start();
                         if (extra != null) {
                             extra.animate().cancel();
                             extra.animate().scaleX(1.18f).scaleY(1.18f)
-                                    .translationY(-dp(3)).setDuration(110)
+                                    .translationY(-dp(3)).setDuration(140)
                                     .setInterpolator(PRESS_IN).start();
                         }
                         break;
@@ -272,11 +272,11 @@ public class MainActivity extends Activity {
                         }
                         view.animate().cancel();
                         view.animate().scaleX(1f).scaleY(1f).rotation(0f)
-                                .setDuration(180).setInterpolator(PRESS_OUT).start();
+                                .setDuration(280).setInterpolator(PRESS_OUT).start();
                         if (extra != null) {
                             extra.animate().cancel();
                             extra.animate().scaleX(1f).scaleY(1f).translationY(0f)
-                                    .setDuration(200).setInterpolator(PRESS_OUT).start();
+                                    .setDuration(300).setInterpolator(PRESS_OUT).start();
                         }
                         break;
                 }
@@ -313,7 +313,7 @@ public class MainActivity extends Activity {
         body.setTranslationX(listStagger ? 0f : dp(28) * dir * rtl);
         body.setTranslationY(!listStagger && dir == 0 ? dp(12) : 0f);
         body.animate().alpha(1f).translationX(0f).translationY(0f)
-            .setDuration("editor".equals(prev) && "editor".equals(name) ? 240 : 220)
+            .setDuration("editor".equals(prev) && "editor".equals(name) ? 300 : 300)
             .setInterpolator(TRANSITION_INTERP)
             .withEndAction(new Runnable() {
                 public void run() { body.setAlpha(1f); body.setTranslationX(0f); body.setTranslationY(0f); }
@@ -324,6 +324,11 @@ public class MainActivity extends Activity {
         track(d);
         if (d.getWindow() != null) d.getWindow().setWindowAnimations(0);
         d.show();
+        if (d.getWindow() != null) {
+            int w = Math.min((int)(getResources().getDisplayMetrics().widthPixels * 0.88f), dp(420));
+            d.getWindow().setLayout(w, WindowManager.LayoutParams.WRAP_CONTENT);
+            d.getWindow().setGravity(Gravity.CENTER);
+        }
         animateDialogIn(d);
         return d;
     }
@@ -334,7 +339,7 @@ public class MainActivity extends Activity {
         decor.setScaleX(0.92f); decor.setScaleY(0.92f);
         decor.setTranslationY(dp(10));
         decor.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
-            .setDuration(200).setInterpolator(TRANSITION_INTERP)
+            .setDuration(260).setInterpolator(TRANSITION_INTERP)
             .withEndAction(new Runnable() {
                 public void run() {
                     decor.setAlpha(1f); decor.setScaleX(1f); decor.setScaleY(1f); decor.setTranslationY(0f);
@@ -354,7 +359,7 @@ public class MainActivity extends Activity {
     boolean listStaggerPending = false;
     static final DecelerateInterpolator TRANSITION_INTERP = new DecelerateInterpolator(1.4f);
     static final DecelerateInterpolator PRESS_IN = new DecelerateInterpolator();
-    static final OvershootInterpolator PRESS_OUT = new OvershootInterpolator(2.0f);
+    static final OvershootInterpolator PRESS_OUT = new OvershootInterpolator(1.35f);
     long lastGuardClick = 0;
     int editorSession = 0;
     String currentDetailId = null;
@@ -565,6 +570,13 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
     String pickOpt(String v, String[] opts) {
+        if ("Meh".equals(v)) v = "Kurang nyenyak";
+        else if ("Hebat".equals(v)) v = "Nyenyak";
+        else if ("Super duper".equals(v)) v = "Sangat nyenyak";
+        else if ("Sangat negatif".equals(v)) v = "Sangat tidak menyenangkan";
+        else if ("Negatif".equals(v)) v = "Tidak menyenangkan";
+        else if ("Normal".equals(v)) v = "Biasa saja";
+        else if ("Wah Wah".equals(v)) v = "Sangat menyenangkan";
         for (String o : opts) if (o.equals(v)) return v;
         return "";
     }
@@ -622,6 +634,13 @@ public class MainActivity extends Activity {
             d.put("dreamTimeSet", timeSet);
             d.put("dreamZoneId", timeSet ? zoneId : "");
             d.put("background", sanitizeBackground(src.opt("background")));
+            d.put("reflectionFeeling", strictStr(src, "reflectionFeeling", 80));
+            d.put("reflectionEnding", strictStr(src, "reflectionEnding", 80));
+            d.put("reflectionContext", strictStr(src, "reflectionContext", 80));
+            d.put("reflectionNeed", strictStr(src, "reflectionNeed", 80));
+            d.put("reflectionText", strictStr(src, "reflectionText", 5000));
+            d.put("visualStyle", pickOpt(strictStr(src, "visualStyle", 40),
+                new String[]{"Sketsa pensil", "Cat air", "Ilustrasi malam lembut", "Kolase simbol"}));
             out.add(d);
         }
         return out;
@@ -780,7 +799,7 @@ public class MainActivity extends Activity {
         b.setText(s); b.setTextColor(fg); b.setTextSize(15); b.setAllCaps(false);
         b.setBackground(round(bg, 16, 0)); b.setPadding(dp(16), dp(10), dp(16), dp(10));
         b.setMinHeight(dp(52));
-        rippleFg(b, 16); pressable(b, 0.97f);
+        rippleFg(b, 16); pressable(b, 0.96f);
         return b;
     }
     ImageView icon(int res, int sizeDp) {
@@ -1257,6 +1276,7 @@ public class MainActivity extends Activity {
         addMeta(page, "Orang yang muncul", d.optString("people"));
         addMeta(page, "Tempat", d.optString("place"));
         addMeta(page, "Simbol / benda", d.optString("symbols"));
+        page.addView(reflectionSection(id, d));
         page.addView(backgroundSection(id));
         LinearLayout actions = row();
         Button edit = btn("Ubah", BTN, ON_BTN);
@@ -1788,7 +1808,7 @@ public class MainActivity extends Activity {
             page.addView(nextBtn, lpM(-1, -2, 0, 18, 0, 0));
         } else {
             page.addView(tv("Orang yang muncul", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
-            inPeople = input("Contoh: Ibu, Glenn", false);
+            inPeople = input("Contoh: Ibu, Ayah", false);
             inPeople.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(1000)});
             inPeople.setText(edPeople);
             page.addView(inPeople);
@@ -2315,7 +2335,7 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         showDlg(dlg()
                             .setTitle("Apa yang Baru - versi " + appVersion())
-                            .setMessage("Background catatan sekarang memakai preset bawaan yang imut, bukan lagi dari galeri. Background gambar lama tetap tampil dan bisa diganti preset atau dihapus. Editor kini ada tanggal dan jam mimpi, dan tiap catatan menampilkan jam dicatatnya. Preset bawaan ikut file cadangan.")
+                            .setMessage("Ada Refleksi mimpi lokal offline di detail mimpi: jawab beberapa pertanyaan, lalu baca bahan renungan hati-hati, bukan tafsir pasti. Visualisasi suasana opsional 4 gaya termasuk sketsa pensil dan cat air, digambar prosedural di HP tanpa internet. Label kualitas tidur dan suasana dibuat lebih natural, contoh orang diganti, dialog hapus tidak lagi full halaman, logo splash tampil statis saat kurangi gerakan, dan animasi klik dibuat lebih lembut.")
                             .setPositiveButton("Mengerti", null));
                     }
                 });
@@ -2993,7 +3013,7 @@ public class MainActivity extends Activity {
             scale = Settings.Global.getFloat(getContentResolver(),
                     Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
         } catch (Exception ignored) {}
-        if (scale == 0f) { finishSplash(); return; }
+        boolean reduced = scale == 0f;
         FrameLayout splash = new FrameLayout(this);
         splash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 new int[]{BG, BG2}));
@@ -3057,18 +3077,18 @@ public class MainActivity extends Activity {
         splashView = splash;
         root.removeAllViews();
         root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
-        badge.setAlpha(0f); badge.setScaleX(0.82f); badge.setScaleY(0.82f);
+        badge.setAlpha(reduced ? 1f : 0.9f); badge.setScaleX(reduced ? 1f : 0.96f); badge.setScaleY(reduced ? 1f : 0.96f);
         badge.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(620)
             .setInterpolator(new OvershootInterpolator(1.1f)).start();
-        title.setAlpha(0f); title.setTranslationY(dp(14));
+        title.setAlpha(reduced ? 1f : 0f); title.setTranslationY(dp(14));
         title.animate().alpha(1f).translationY(0f).setStartDelay(180).setDuration(450)
             .setInterpolator(new DecelerateInterpolator()).start();
-        tagline.setAlpha(0f); tagline.setTranslationY(dp(10));
+        tagline.setAlpha(reduced ? 1f : 0f); tagline.setTranslationY(dp(10));
         tagline.animate().alpha(1f).translationY(0f).setStartDelay(320).setDuration(450)
             .setInterpolator(new DecelerateInterpolator()).start();
         splashHandler = new Handler(Looper.getMainLooper());
         splashFinish = new Runnable() { public void run() { finishSplash(); } };
-        long delay = scale < 1f ? Math.max(500L, Math.round(1180f * scale)) : 1180L;
+        long delay = reduced ? 650L : (scale < 1f ? Math.max(650L, Math.round(1180f * scale)) : 1180L);
         splashHandler.postDelayed(splashFinish, delay);
     }
     void cancelViewAnims(View v) {
@@ -3163,6 +3183,175 @@ public class MainActivity extends Activity {
         root.addView(scroll(page), new FrameLayout.LayoutParams(-1, -1));
     }
 
+
+    // ---------- refleksi mimpi lokal offline ----------
+    static final String[] VISUAL_STYLES = {"Sketsa pensil", "Cat air", "Ilustrasi malam lembut", "Kolase simbol"};
+    LinearLayout reflectionSection(final String id, final JSONObject d) {
+        LinearLayout box = col();
+        box.setBackground(round(CARD, 18, LINE));
+        box.setPadding(dp(16), dp(16), dp(16), dp(16));
+        box.addView(tv("Refleksi mimpi", 18, TEXT, true));
+        String text = d.optString("reflectionText");
+        if (text.isEmpty()) {
+            box.addView(tv("Jawab beberapa pertanyaan singkat untuk melihat tema yang mungkin terasa dekat. Ini bahan renungan lokal, bukan tafsir pasti.", 14, TEXT2, false), lpM(-1,-2,0,6,0,10));
+            Button b = btn("Buat refleksi", BTN, ON_BTN);
+            b.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ showReflection(id); }});
+            box.addView(b);
+        } else {
+            String style = d.optString("visualStyle");
+            if (!style.isEmpty()) {
+                DreamArtView art = new DreamArtView(style, id.hashCode());
+                art.setContentDescription("Ilustrasi suasana gaya " + style + ", bukan gambar pasti dari mimpi");
+                box.addView(art, lpM(-1, dp(190), 0, 12, 0, 6));
+                box.addView(tv("Ilustrasi suasana: " + style + ". Susunan motif lokal, bukan gambar pasti dari mimpimu.", 12, MUTED, false));
+            }
+            TextView t = tv(text, 15, TEXT, false); t.setLineSpacing(dp(4), 1.15f);
+            box.addView(t, lpM(-1,-2,0,10,0,12));
+            LinearLayout r = row();
+            Button again = btn("Buat ulang", CARD2, TEXT);
+            again.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ showReflection(id); }});
+            Button del = btn("Hapus refleksi", CARD2, CORAL);
+            del.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
+                showDlg(dlg().setTitle("Hapus refleksi ini?")
+                    .setMessage("Mimpinya tetap tersimpan, hanya refleksi dan pilihan visualisasinya yang dihapus.")
+                    .setNegativeButton("Batal", null)
+                    .setPositiveButton("Hapus refleksi", new android.content.DialogInterface.OnClickListener(){
+                        public void onClick(android.content.DialogInterface di, int w){
+                            if (lockedOut()) { showLock(); return; }
+                            try { d.put("reflectionText",""); d.put("reflectionFeeling",""); d.put("reflectionEnding","");
+                                d.put("reflectionContext",""); d.put("reflectionNeed",""); d.put("visualStyle",""); } catch (Exception ignored) {}
+                            if (saveDreams()) { toast("Refleksi dihapus"); showDetail(id); }
+                        }}));
+            }});
+            r.addView(again, lpM(0,-2,0,0,6,0)); ((LinearLayout.LayoutParams)r.getChildAt(0).getLayoutParams()).weight=1;
+            r.addView(del, lpM(0,-2,6,0,0,0)); ((LinearLayout.LayoutParams)r.getChildAt(1).getLayoutParams()).weight=1;
+            box.addView(r);
+        }
+        LinearLayout wrap = col(); wrap.addView(box, lpM(-1,-2,0,18,0,0)); return wrap;
+    }
+    void showReflection(final String id) {
+        if (lockedOut()) { showLock(); return; }
+        final JSONObject d = findDream(id); if (d == null) { showList(); return; }
+        final String[] feeling = {d.optString("reflectionFeeling")};
+        final String[] ending = {d.optString("reflectionEnding")};
+        final String[] context = {d.optString("reflectionContext")};
+        final String[] need = {d.optString("reflectionNeed")};
+        final String[] style = {d.optString("visualStyle")};
+        LinearLayout page = shell("Refleksi mimpi", "Lokal offline, bukan tafsir pasti");
+        page.addView(tv("Refleksi ini dibuat dari catatan dan jawabanmu sendiri di HP ini. Bukan tafsir pasti, bukan nasihat medis atau psikologis. Anggap sebagai bahan merenung. Semua pertanyaan boleh dilewati.", 14, TEXT2, false), lpM(-1,-2,0,16,0,6));
+        addReflectionQuestion(page, "1. Perasaan apa yang paling kuat di dalam mimpi?", EMOTIONS, feeling);
+        addReflectionQuestion(page, "2. Akhir mimpinya terasa bagaimana?",
+            new String[]{"Selesai dengan lega","Terputus tiba-tiba","Berulang tanpa selesai","Berubah jadi mimpi lain","Tidak ingat"}, ending);
+        addReflectionQuestion(page, "3. Ada hal akhir-akhir ini yang terasa mirip suasananya?",
+            new String[]{"Pekerjaan atau uang","Keluarga atau hubungan","Badan lelah","Perubahan besar","Kehilangan atau kerinduan","Tidak ada","Tidak mau menjawab"}, context);
+        addReflectionQuestion(page, "4. Setelah bangun, apa yang paling kamu butuhkan?",
+            new String[]{"Menenangkan diri","Memahami pola","Mengingat detailnya","Melepaskannya","Tidak tahu"}, need);
+        addReflectionQuestion(page, "5. Visualisasi suasana opsional, pilih gaya bila mau", VISUAL_STYLES, style);
+        Button save = btn("Simpan refleksi", MOON, ON_MOON);
+        save.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
+            if (lockedOut()) { showLock(); return; }
+            try {
+                d.put("reflectionFeeling", feeling[0]); d.put("reflectionEnding", ending[0]);
+                d.put("reflectionContext", context[0]); d.put("reflectionNeed", need[0]);
+                d.put("visualStyle", style[0]);
+                d.put("reflectionText", buildReflection(d, feeling[0], ending[0], context[0], need[0]));
+            } catch (Exception ignored) {}
+            if (saveDreams()) { toast("Refleksi tersimpan"); showDetail(id); }
+        }});
+        page.addView(save, lpM(-1,-2,0,22,0,8));
+        Button back = btn("Kembali", CARD2, TEXT2);
+        back.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ showDetail(id); }});
+        page.addView(back);
+        setScreen("reflection", page, true);
+    }
+    void addReflectionQuestion(LinearLayout page, String q, String[] opts, final String[] holder) {
+        page.addView(tv(q, 16, TEXT, true), lpM(-1,-2,0,18,0,8));
+        final LinearLayout flow = col(); page.addView(flow);
+        final List<Button> buttons = new ArrayList<>();
+        for (final String opt : opts) {
+            final Button b = btn(opt, opt.equals(holder[0]) ? MOON : CARD2, opt.equals(holder[0]) ? ON_MOON : TEXT);
+            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            b.setContentDescription(opt + (opt.equals(holder[0]) ? ", terpilih" : ""));
+            b.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){
+                holder[0] = opt.equals(holder[0]) ? "" : opt;
+                for (Button x : buttons) {
+                    boolean sel = x.getText().toString().equals(holder[0]);
+                    x.setBackground(round(sel ? MOON : CARD2, 16, 0));
+                    x.setTextColor(sel ? ON_MOON : TEXT);
+                    x.setContentDescription(x.getText() + (sel ? ", terpilih" : ""));
+                }
+            }});
+            buttons.add(b); flow.addView(b, lpM(-1,-2,0,0,0,8));
+        }
+    }
+    String buildReflection(JSONObject d, String feeling, String ending, String context, String need) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Yang paling menonjol\n");
+        if (!feeling.isEmpty()) sb.append("Perasaan terkuat yang kamu pilih adalah ").append(feeling.toLowerCase()).append(". ");
+        if (!d.optString("symbols").isEmpty()) sb.append("Simbol yang kamu catat: ").append(d.optString("symbols")).append(". ");
+        if (!d.optString("place").isEmpty()) sb.append("Tempatnya: ").append(d.optString("place")).append(". ");
+        if (sb.toString().endsWith("menonjol\n")) sb.append("Catatan ini masih singkat, jadi temanya belum jelas. ");
+        sb.append("\n\nTema yang mungkin terasa dekat\n");
+        if (!ending.isEmpty()) sb.append("Akhir mimpi terasa ").append(ending.toLowerCase()).append(". Kalau ada urusan yang terasa belum selesai, bagian itu mungkin terasa dekat, tetapi tidak harus berarti apa-apa. ");
+        if (!context.isEmpty() && !"Tidak ada".equals(context) && !"Tidak mau menjawab".equals(context))
+            sb.append("Kamu mengaitkan suasananya dengan ").append(context.toLowerCase()).append(", jadi wajar bila mimpi ini terasa menempel setelah bangun. ");
+        if (d.optBoolean("repeat")) sb.append("Karena mimpi ini berulang, pola perasaan dan tempatnya layak dicatat, tanpa perlu disimpulkan sebagai pertanda. ");
+        sb.append("\n\nHal lain yang bisa ikut berpengaruh\n");
+        sb.append("Mimpi juga bisa muncul dari ingatan, tontonan, badan lelah, atau tidur yang tidak nyenyak");
+        if (!d.optString("sleepQuality").isEmpty()) sb.append(" (kualitas tidurmu: ").append(d.optString("sleepQuality").toLowerCase()).append(")");
+        sb.append(". Tidak ada arti tunggal yang pasti.\n\nPertanyaan untuk direnungkan\n");
+        sb.append("Bagian mana yang masih terasa tinggal setelah bangun?");
+        if (!need.isEmpty()) sb.append("\nKamu bilang yang paling dibutuhkan adalah ").append(need.toLowerCase()).append(". Langkah kecil apa yang bisa membantu hari ini?");
+        return sb.toString();
+    }
+    class DreamArtView extends View {
+        final String style; final int seed; final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        DreamArtView(String style, int seed) { super(MainActivity.this); this.style = style; this.seed = seed; }
+        protected void onDraw(Canvas cv) {
+            super.onDraw(cv);
+            int w = getWidth(), h = getHeight(); if (w == 0 || h == 0) return;
+            java.util.Random rnd = new java.util.Random(seed);
+            boolean sketch = "Sketsa pensil".equals(style);
+            boolean water = "Cat air".equals(style);
+            boolean collage = "Kolase simbol".equals(style);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(sketch ? Color.parseColor("#F4EFE3") : water ? Color.parseColor("#DCE9F7") : Color.parseColor("#241E42"));
+            cv.drawRoundRect(0, 0, w, h, dp(18), dp(18), paint);
+            for (int i = 0; i < (water ? 14 : 26); i++) {
+                float x = rnd.nextFloat() * w, y = rnd.nextFloat() * h * 0.72f, r = dp(2) + rnd.nextFloat() * dp(water ? 34 : 5);
+                paint.setColor(sketch ? Color.argb(90, 70, 64, 58) : water ? Color.argb(52, 120 + rnd.nextInt(90), 140 + rnd.nextInt(70), 210) : Color.argb(190, 255, 232, 170));
+                if (sketch) { paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.4f); }
+                cv.drawCircle(x, y, r, paint); paint.setStyle(Paint.Style.FILL);
+            }
+            float mx = w * (0.66f + rnd.nextFloat() * 0.12f), my = h * 0.34f, mr = Math.min(w, h) * 0.20f;
+            paint.setColor(sketch ? Color.TRANSPARENT : Color.parseColor("#FFD98A"));
+            if (sketch) { paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.4f); paint.setColor(Color.parseColor("#4A443C")); }
+            cv.drawCircle(mx, my, mr, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(sketch ? Color.parseColor("#F4EFE3") : water ? Color.parseColor("#DCE9F7") : Color.parseColor("#241E42"));
+            cv.drawCircle(mx + mr * 0.45f, my - mr * 0.28f, mr * 0.88f, paint);
+            for (int layer = 0; layer < 3; layer++) {
+                android.graphics.Path path = new android.graphics.Path();
+                float baseY = h * (0.68f + layer * 0.10f);
+                path.moveTo(0, h); path.lineTo(0, baseY);
+                for (int x = 0; x <= w; x += Math.max(24, w / 8))
+                    path.quadTo(x + w / 16f, baseY - dp(14) - rnd.nextInt(dp(18)), x + w / 8f, baseY);
+                path.lineTo(w, h); path.close();
+                if (sketch) { paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2f); paint.setColor(Color.argb(170, 74, 68, 60)); }
+                else { paint.setStyle(Paint.Style.FILL); paint.setColor(water ? Color.argb(90 + layer * 45, 92, 145, 190) : Color.argb(150 + layer * 35, 62, 48, 120)); }
+                cv.drawPath(path, paint);
+            }
+            if (collage) {
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2));
+                for (int i = 0; i < 5; i++) {
+                    float x = w * (0.12f + i * 0.18f), y = h * (0.24f + (i % 2) * 0.18f), r = dp(13);
+                    paint.setColor(Color.argb(220, 255, 217, 138));
+                    cv.drawCircle(x, y, r, paint);
+                    cv.drawLine(x - r, y, x + r, y, paint); cv.drawLine(x, y - r, x, y + r, paint);
+                }
+            }
+        }
+    }
     // ---------- background preset bawaan (vektor Canvas, tanpa emoji) ----------
     class PresetBgView extends View {
         int preset; boolean thumb; boolean selected;
