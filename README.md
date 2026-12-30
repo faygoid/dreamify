@@ -4,11 +4,11 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 
 ## Fitur
 
-- Catat mimpi cepat: cerita, judul, tanggal, perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
+- Catat mimpi cepat: cerita, judul, tanggal, jam bangun spesifik (format 24 jam, bisa dihapus jadi tanggal saja; catatan lama tanpa jam tampil Jam belum dicatat), perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
 - Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
 - Detail mimpi, ubah, dan hapus dengan konfirmasi.
-- Editor hanya berisi tanggal (paling atas), judul di bawahnya, lalu cerita mimpi di bawah judul.
+- Editor berisi tanggal (paling atas), jam bangun, judul, lalu cerita mimpi. Jam bangun ikut cadangan JSON/terenkripsi beserta zona waktu asal, jadi tanggal dan jam tidak bergeser saat pindah zona waktu. Streak tetap dari hari mencatat.
 - Tombol Berikutnya membuka 7 langkah berikon mimpi: bagaimana tidurmu, seberapa jelas mimpimu, bagaimana suasana mimpimu, apakah mimpi ini sadar (lucid), perasaan saat bangun, tanda mimpi, lalu detail orang/tempat/simbol. Lewati mengosongkan jawaban langkah itu, pilihan terpilih bisa diketuk lagi untuk dibatalkan.
 - Tiap catatan bisa diberi background gambar pilihan sendiri dari editor atau detail. Gambar diperkecil dan disimpan di Android/data/id.faygo.dreamify/files/backgrounds, tidak ikut cadangan JSON/terenkripsi; restore di HP lain perlu memilih lagi atau menyalin folder backgrounds manual.
 - Screenshot tidak dilarang dan pratinjau jendela aplikasi (recent apps) tampil normal.
@@ -55,7 +55,7 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 ## Struktur proyek
 
 - `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
-- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.3.0
+- `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.4.0
 - `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
 - `app/src/main/res/values/styles.xml` - tema malam
 - `build.sh` - skrip build APK
@@ -74,5 +74,5 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 [![Wazowski](https://github.com/fayvoid.png?size=64)](https://github.com/fayvoid)
 
 - [Kimberly (faygoid)](https://github.com/faygoid) - fondasi aplikasi, data, backup/restore, QA, build
-- [Glenn (jettfay)](https://github.com/jettfay) - fitur saring tanda mimpi dan statistik pola
+- [Glenn (jettfay)](https://github.com/jettfay) - fitur saring tanda mimpi, statistik pola, dan jam bangun catatan v1.4
 - [Wazowski (fayvoid)](https://github.com/fayvoid) - riset dan desain Dreamify

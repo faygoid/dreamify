@@ -3,6 +3,7 @@ package id.faygo.dreamify;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.animation.Animator;
@@ -221,8 +222,10 @@ public class MainActivity extends Activity {
     String keepTitle = "", keepStory = "";
     boolean editorFromDraft = false;
     long edDate = System.currentTimeMillis();
+    boolean edTimeSet = false;
+    String edZoneId = "";
     EditText inTitle, inStory, inPeople, inPlace, inSymbols;
-    TextView edDateLabel;
+    TextView edDateLabel, edTimeLabel;
     LinearLayout emotionRow, tagRow;
 
     int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
@@ -295,6 +298,8 @@ public class MainActivity extends Activity {
         d.put("lucidSet", prefs.getBoolean("draft_lucid_set", false));
         d.put("background", sanitizeBackground(prefs.getString("draft_background", "")));
         d.put("date", prefs.getLong("draft_date", 0));
+        d.put("timeSet", prefs.getBoolean("draft_time_set", false));
+        d.put("zoneId", prefs.getString("draft_zone_id", ""));
         d.put("updatedAt", prefs.getLong("draft_updated", 0));
         return d;
     }
@@ -308,6 +313,7 @@ public class MainActivity extends Activity {
             strictStr(d, "clarity", 50); strictStr(d, "mood", 50);
             strictBool(d, "bad"); strictBool(d, "repeat"); strictBool(d, "lucid"); strictBool(d, "lucidSet");
             strictLong(d, "date", 0); strictLong(d, "updatedAt", 0);
+            strictBool(d, "timeSet"); strictStr(d, "zoneId", 64);
             return true;
         } catch (Exception e) { return false; }
     }
@@ -337,6 +343,8 @@ public class MainActivity extends Activity {
             .putBoolean("draft_lucid_set", d.optBoolean("lucidSet") || d.optBoolean("lucid"))
             .putString("draft_background", sanitizeBackground(d.opt("background")))
             .putLong("draft_date", d.optLong("date"))
+            .putBoolean("draft_time_set", d.optBoolean("timeSet"))
+            .putString("draft_zone_id", safeZoneId(d.optString("zoneId")))
             .putLong("draft_updated", Math.max(incoming, current))
             .commit();
     }
@@ -438,6 +446,8 @@ public class MainActivity extends Activity {
             long dd = strictLong(src, "dreamDate", now);
             if (dd < 0 || dd > now) dd = now;
             d.put("dreamDate", dd);
+            d.put("dreamTimeSet", strictBool(src, "dreamTimeSet"));
+            d.put("dreamZoneId", safeZoneId(strictStr(src, "dreamZoneId", 64)));
             long ua = strictLong(src, "updatedAt", dd);
             if (ua < 0 || ua > now) ua = Math.min(dd, now);
             d.put("updatedAt", ua);
@@ -547,7 +557,13 @@ public class MainActivity extends Activity {
     void sortDreams() {
         Collections.sort(dreams, new Comparator<JSONObject>() {
             public int compare(JSONObject x, JSONObject y) {
-                return Long.compare(y.optLong("dreamDate"), x.optLong("dreamDate"));
+                int c = Long.compare(y.optLong("dreamDate"), x.optLong("dreamDate"));
+                if (c != 0) return c;
+                c = Long.compare(y.optLong("createdAt"), x.optLong("createdAt"));
+                if (c != 0) return c;
+                c = Long.compare(y.optLong("updatedAt"), x.optLong("updatedAt"));
+                if (c != 0) return c;
+                return x.optString("id").compareTo(y.optString("id"));
             }
         });
     }
@@ -639,6 +655,45 @@ public class MainActivity extends Activity {
     }
     String dayKey(long ms) {
         return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(ms));
+    }
+    String safeZoneId(String id) {
+        if (id == null || id.trim().isEmpty() || id.length() > 64) return "";
+        String z = id.trim();
+        for (String known : java.util.TimeZone.getAvailableIDs()) if (known.equals(z)) return z;
+        return "";
+    }
+    java.util.TimeZone zoneOf(String id) {
+        String z = safeZoneId(id);
+        return z.isEmpty() ? java.util.TimeZone.getDefault() : java.util.TimeZone.getTimeZone(z);
+    }
+    String fmtDateZone(long ms, String zoneId) {
+        SimpleDateFormat f = new SimpleDateFormat("EEEE, d MMMM yyyy", new Locale("id", "ID"));
+        f.setTimeZone(zoneOf(zoneId)); return f.format(new Date(ms));
+    }
+    String fmtShortZone(long ms, String zoneId) {
+        SimpleDateFormat f = new SimpleDateFormat("d MMM yyyy", new Locale("id", "ID"));
+        f.setTimeZone(zoneOf(zoneId)); return f.format(new Date(ms));
+    }
+    String fmtTimeZone(long ms, String zoneId) {
+        SimpleDateFormat f = new SimpleDateFormat("HH.mm", Locale.US);
+        f.setTimeZone(zoneOf(zoneId)); return f.format(new Date(ms));
+    }
+    String dreamDayKey(JSONObject d) {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        if (d.optBoolean("dreamTimeSet")) f.setTimeZone(zoneOf(d.optString("dreamZoneId")));
+        return f.format(new Date(d.optLong("dreamDate")));
+    }
+    Calendar dreamCalendar(JSONObject d) {
+        Calendar c = d.optBoolean("dreamTimeSet")
+                ? Calendar.getInstance(zoneOf(d.optString("dreamZoneId"))) : Calendar.getInstance();
+        c.setTimeInMillis(d.optLong("dreamDate")); return c;
+    }
+    String dreamDateText(JSONObject d, boolean full) {
+        long ms = d.optLong("dreamDate");
+        if (!d.optBoolean("dreamTimeSet")) return full ? fmtDate(ms) : fmtShort(ms);
+        String z = d.optString("dreamZoneId");
+        return full ? fmtDateZone(ms, z) + " pukul " + fmtTimeZone(ms, z)
+                : fmtShortZone(ms, z) + " \u2022 " + fmtTimeZone(ms, z);
     }
 
     LinearLayout shell(String title, String subtitle) {
@@ -916,11 +971,13 @@ public class MainActivity extends Activity {
             box.addView(f, lpM(-1, -2, 0, 4, 0, 8));
         }
         for (final JSONObject d : dreams) {
-            if (filterDate != null && !filterDate.equals(dayKey(d.optLong("dreamDate")))) continue;
+            if (filterDate != null && !filterDate.equals(dreamDayKey(d))) continue;
             if (filterBad && !d.optBoolean("bad")) continue;
             if (filterRepeat && !d.optBoolean("repeat")) continue;
             if (filterLucid && !d.optBoolean("lucid")) continue;
-            String hay = (d.optString("title") + " " + d.optString("story") + " " + d.optString("people")
+            String timeHay = d.optBoolean("dreamTimeSet")
+                    ? fmtTimeZone(d.optLong("dreamDate"), d.optString("dreamZoneId")) + " " + fmtTimeZone(d.optLong("dreamDate"), d.optString("dreamZoneId")).replace('.', ':') : "";
+            String hay = (d.optString("title") + " " + d.optString("story") + " " + timeHay + " " + d.optString("people")
                     + " " + d.optString("place") + " " + d.optString("symbols") + " " + d.optString("emotion") + " " + d.optString("sleepQuality") + " " + d.optString("clarity") + " " + d.optString("mood"))
                     .toLowerCase(Locale.ROOT);
             if (!q.isEmpty() && !hay.contains(q)) continue;
@@ -930,7 +987,7 @@ public class MainActivity extends Activity {
             card.setPadding(dp(16), dp(14), dp(16), dp(14));
             String title = d.optString("title").trim();
             card.addView(tv(title.isEmpty() ? "Mimpi tanpa judul" : title, 17, TEXT, true));
-            card.addView(tv(fmtShort(d.optLong("dreamDate")), 12, MUTED, false));
+            card.addView(tv(dreamDateText(d, false), 12, MUTED, false));
             String story = d.optString("story").trim().replace("\n", " ");
             if (story.length() > 110) story = story.substring(0, 110) + "...";
             TextView st = tv(story, 14, TEXT2, false);
@@ -972,7 +1029,7 @@ public class MainActivity extends Activity {
         currentDetailId = id; wizardStep = -1;
         final JSONObject d = findDream(id);
         if (d == null) { showList(); return; }
-        LinearLayout page = shell("Detail mimpi", fmtDate(d.optLong("dreamDate")));
+        LinearLayout page = shell("Detail mimpi", dreamDateText(d, true));
         String title = d.optString("title").trim();
         page.addView(tv(title.isEmpty() ? "Mimpi tanpa judul" : title, 24, TEXT, true), lpM(-1, -2, 0, 18, 0, 6));
         String chips = chipLine(d);
@@ -984,6 +1041,7 @@ public class MainActivity extends Activity {
         card.setPadding(dp(16), dp(16), dp(16), dp(16));
         card.addView(story);
         page.addView(card, lpM(-1, -2, 0, 14, 0, 6));
+        if (!d.optBoolean("dreamTimeSet")) addMeta(page, "Jam bangun", "Jam belum dicatat");
         addMeta(page, "Kualitas tidur", d.optString("sleepQuality"));
         addMeta(page, "Kejernihan mimpi", d.optString("clarity"));
         addMeta(page, "Suasana mimpi", d.optString("mood"));
@@ -1063,6 +1121,18 @@ public class MainActivity extends Activity {
         edLucidSet = d != null ? (d.optBoolean("lucidSet") || edLucid) : (fromDraft && prefs.getBoolean("draft_lucid_set", false));
         edDate = d != null ? d.optLong("dreamDate", System.currentTimeMillis())
                 : (fromDraft && prefs.getLong("draft_date", 0) > 0 ? prefs.getLong("draft_date", System.currentTimeMillis()) : System.currentTimeMillis());
+        if (d != null) {
+            edTimeSet = d.optBoolean("dreamTimeSet");
+            edZoneId = safeZoneId(d.optString("dreamZoneId"));
+        } else if (fromDraft) {
+            edTimeSet = prefs.getBoolean("draft_time_set", false);
+            edZoneId = safeZoneId(prefs.getString("draft_zone_id", ""));
+        } else {
+            // Catatan baru: jam bangun awal adalah jam sekarang, dibulatkan ke menit.
+            edTimeSet = true;
+            edZoneId = java.util.TimeZone.getDefault().getID();
+            edDate = (edDate / 60000L) * 60000L;
+        }
         edPeople = d != null ? d.optString("people") : (fromDraft ? prefs.getString("draft_people", "") : "");
         edPlace = d != null ? d.optString("place") : (fromDraft ? prefs.getString("draft_place", "") : "");
         edSymbols = d != null ? d.optString("symbols") : (fromDraft ? prefs.getString("draft_symbols", "") : "");
@@ -1075,23 +1145,32 @@ public class MainActivity extends Activity {
         page.setBackgroundColor(Color.TRANSPARENT);
         page.setPadding(dp(20), dp(8), dp(20), dp(16));
         page.addView(tv("Tanggal mimpi", 13, MUTED, true), lpM(-1, -2, 0, 10, 0, 6));
-        edDateLabel = tv(fmtDate(edDate), 16, ACCENT, true);
+        edDateLabel = tv(edTimeSet ? fmtDateZone(edDate, edZoneId) : fmtDate(edDate), 16, ACCENT, true);
         edDateLabel.setBackground(round(CARD2, 14, LINE));
         edDateLabel.setPadding(dp(14), dp(14), dp(14), dp(14));
         edDateLabel.setMinHeight(dp(52));
         edDateLabel.setClickable(true); edDateLabel.setFocusable(true);
-        edDateLabel.setContentDescription("Tanggal mimpi, ketuk untuk mengubah");
+        edDateLabel.setContentDescription("Tanggal mimpi " + edDateLabel.getText() + ", ketuk untuk mengubah");
         edDateLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                Calendar c = Calendar.getInstance(); c.setTimeInMillis(edDate);
+                Calendar c = Calendar.getInstance(zoneOf(edZoneId)); c.setTimeInMillis(edDate);
                 DatePickerDialog dlg = new DatePickerDialog(MainActivity.this,
                         lightTheme ? R.style.Theme_Dreamify_Light : R.style.Theme_Dreamify,
                         new DatePickerDialog.OnDateSetListener() {
                     public void onDateSet(android.widget.DatePicker p, int y, int m, int day) {
                         if (lockedOut()) { showLock(); return; }
-                        Calendar n = Calendar.getInstance(); n.set(y, m, day, 6, 0, 0); n.set(Calendar.MILLISECOND, 0);
-                        edDate = Math.min(n.getTimeInMillis(), System.currentTimeMillis());
-                        edDateLabel.setText(fmtDate(edDate));
+                        Calendar old = Calendar.getInstance(zoneOf(edZoneId)); old.setTimeInMillis(edDate);
+                        Calendar n = Calendar.getInstance(zoneOf(edZoneId));
+                        int hh = edTimeSet ? old.get(Calendar.HOUR_OF_DAY) : 6;
+                        int mm = edTimeSet ? old.get(Calendar.MINUTE) : 0;
+                        n.set(y, m, day, hh, mm, 0); n.set(Calendar.MILLISECOND, 0);
+                        if (edTimeSet && n.getTimeInMillis() > System.currentTimeMillis()) {
+                            toast("Tanggal dan jam bangun tidak boleh di masa depan. Ubah jamnya dulu atau pilih tanggal lain.");
+                            return;
+                        }
+                        edDate = edTimeSet ? n.getTimeInMillis() : Math.min(n.getTimeInMillis(), System.currentTimeMillis());
+                        edDateLabel.setText(edTimeSet ? fmtDateZone(edDate, edZoneId) : fmtDate(edDate));
+                        edDateLabel.setContentDescription("Tanggal mimpi " + edDateLabel.getText() + ", ketuk untuk mengubah");
                         saveDraftIfEditing();
                     }
                 }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
@@ -1100,6 +1179,59 @@ public class MainActivity extends Activity {
             }
         });
         page.addView(edDateLabel);
+        page.addView(tv("Jam bangun", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
+        edTimeLabel = tv(edTimeSet ? fmtTimeZone(edDate, edZoneId) : "Jam belum dicatat", 16, ACCENT, true);
+        edTimeLabel.setBackground(round(CARD2, 14, LINE));
+        edTimeLabel.setPadding(dp(14), dp(14), dp(14), dp(14));
+        edTimeLabel.setMinHeight(dp(52));
+        edTimeLabel.setClickable(true); edTimeLabel.setFocusable(true);
+        edTimeLabel.setContentDescription(edTimeSet
+                ? "Jam bangun " + edTimeLabel.getText() + ", ketuk untuk mengubah"
+                : "Jam bangun belum dicatat, ketuk untuk mengisi");
+        edTimeLabel.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                Calendar c = Calendar.getInstance(zoneOf(edZoneId));
+                c.setTimeInMillis(edTimeSet ? edDate : System.currentTimeMillis());
+                TimePickerDialog dlg = new TimePickerDialog(MainActivity.this,
+                        lightTheme ? R.style.Theme_Dreamify_Light : R.style.Theme_Dreamify,
+                        new TimePickerDialog.OnTimeSetListener() {
+                    public void onTimeSet(android.widget.TimePicker p, int hh, int mm) {
+                        if (lockedOut()) { showLock(); return; }
+                        Calendar n = Calendar.getInstance(zoneOf(edZoneId));
+                        n.setTimeInMillis(edDate);
+                        n.set(Calendar.HOUR_OF_DAY, hh); n.set(Calendar.MINUTE, mm);
+                        n.set(Calendar.SECOND, 0); n.set(Calendar.MILLISECOND, 0);
+                        if (n.getTimeInMillis() > System.currentTimeMillis()) {
+                            toast("Jam bangun tidak boleh di masa depan untuk tanggal ini.");
+                            return;
+                        }
+                        edDate = n.getTimeInMillis();
+                        edTimeSet = true;
+                        if (edZoneId.isEmpty()) edZoneId = java.util.TimeZone.getDefault().getID();
+                        edTimeLabel.setText(fmtTimeZone(edDate, edZoneId));
+                        edTimeLabel.setContentDescription("Jam bangun " + edTimeLabel.getText() + ", ketuk untuk mengubah");
+                        edDateLabel.setText(fmtDateZone(edDate, edZoneId));
+                        saveDraftIfEditing();
+                    }
+                }, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), true);
+                track(dlg); dlg.show();
+            }
+        });
+        LinearLayout timeRow = row();
+        timeRow.addView(edTimeLabel, lp(0, -2));
+        ((LinearLayout.LayoutParams) edTimeLabel.getLayoutParams()).weight = 1;
+        Button clearTime = btn("Hapus jam", CARD2, CORAL);
+        clearTime.setContentDescription("Hapus jam bangun, kembali ke tanggal saja");
+        clearTime.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                edTimeSet = false;
+                edTimeLabel.setText("Jam belum dicatat");
+                edTimeLabel.setContentDescription("Jam bangun belum dicatat, ketuk untuk mengisi");
+                saveDraftIfEditing();
+            }
+        });
+        timeRow.addView(clearTime, lpM(-2, -2, 8, 0, 0, 0));
+        page.addView(timeRow);
         page.addView(tv("Judul (boleh kosong)", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
         inTitle = input("Contoh: Terbang di atas sawah", false);
         inTitle.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
@@ -1248,6 +1380,8 @@ public class MainActivity extends Activity {
             .putBoolean("draft_lucid_set", edLucidSet)
             .putString("draft_background", edBackground)
             .putLong("draft_date", edDate)
+            .putBoolean("draft_time_set", edTimeSet)
+            .putString("draft_zone_id", edZoneId)
             .putLong("draft_updated", System.currentTimeMillis())
             .commit();
         long nowMs = System.currentTimeMillis();
@@ -1266,7 +1400,7 @@ public class MainActivity extends Activity {
         prefs.edit().remove("draft_id").remove("draft_title").remove("draft_story").remove("draft_people")
             .remove("draft_place").remove("draft_symbols").remove("draft_emotion")
             .remove("draft_sleep").remove("draft_clarity").remove("draft_mood")
-            .remove("draft_bad").remove("draft_repeat").remove("draft_lucid").remove("draft_lucid_set").remove("draft_background").remove("draft_date")
+            .remove("draft_bad").remove("draft_repeat").remove("draft_lucid").remove("draft_lucid_set").remove("draft_background").remove("draft_date").remove("draft_time_set").remove("draft_zone_id")
             .putLong("draft_updated", System.currentTimeMillis()).commit();
         saveDreamsQuiet();
     }
@@ -1496,8 +1630,15 @@ public class MainActivity extends Activity {
             }
             d.put("title", inTitle.getText().toString().trim());
             d.put("story", story);
-            edDate = Math.min(edDate, now);
+            if (edTimeSet && edDate > now) {
+                savingEditor = false;
+                toast("Tanggal dan jam bangun tidak boleh di masa depan.");
+                return;
+            }
+            if (!edTimeSet) edDate = Math.min(edDate, now);
             d.put("dreamDate", edDate);
+            d.put("dreamTimeSet", edTimeSet);
+            d.put("dreamZoneId", edTimeSet ? safeZoneId(edZoneId) : "");
             d.put("emotion", edEmotion);
             d.put("people", edPeople.trim());
             d.put("place", edPlace.trim());
@@ -1533,7 +1674,7 @@ public class MainActivity extends Activity {
         LinearLayout page = shell("Kalender mimpi", "Ketuk tanggal untuk melihat mimpi hari itu");
         Map<String, Integer> counts = new HashMap<>();
         for (JSONObject d : dreams) {
-            String k = dayKey(d.optLong("dreamDate"));
+            String k = dreamDayKey(d);
             counts.put(k, counts.containsKey(k) ? counts.get(k) + 1 : 1);
         }
         LinearLayout head = row();
@@ -1612,9 +1753,9 @@ public class MainActivity extends Activity {
         Set<String> days = new HashSet<>();
         Map<String, Integer> emotions = new HashMap<>(), symbols = new HashMap<>(), people = new HashMap<>(), places = new HashMap<>();
         for (JSONObject d : dreams) {
-            Calendar c = Calendar.getInstance(); c.setTimeInMillis(d.optLong("dreamDate"));
+            Calendar c = dreamCalendar(d);
             if (c.get(Calendar.YEAR) == now.get(Calendar.YEAR) && c.get(Calendar.MONTH) == now.get(Calendar.MONTH)) thisMonth++;
-            days.add(dayKey(d.optLong("dreamDate")));
+            days.add(dreamDayKey(d));
             if (d.optBoolean("bad")) bad++;
             if (d.optBoolean("repeat")) repeat++;
             if (d.optBoolean("lucid")) lucid++;
@@ -1727,8 +1868,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 6; i++) {
             labels[i] = months[cursor.get(Calendar.MONTH)] + " " + cursor.get(Calendar.YEAR);
             for (JSONObject d : dreams) {
-                Calendar c = Calendar.getInstance();
-                c.setTimeInMillis(d.optLong("dreamDate"));
+                Calendar c = dreamCalendar(d);
                 if (c.get(Calendar.YEAR) == cursor.get(Calendar.YEAR)
                         && c.get(Calendar.MONTH) == cursor.get(Calendar.MONTH)) counts[i]++;
             }
@@ -1942,7 +2082,7 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         track(dlg()
                             .setTitle("Apa yang Baru - versi " + appVersion())
-                            .setMessage("Editor kini hanya tanggal, judul, dan cerita. Perasaan, tanda, orang, tempat, dan simbol pindah ke halaman Berikutnya dengan ikon mimpi. Catatan bisa diberi background gambar pilihanmu. Screenshot tidak lagi dilarang dan jendela aplikasi tampil normal. Ada mode gelap dan terang dengan animasi.")
+                            .setMessage("Editor kini tanggal, jam bangun, judul, dan cerita. Catatan lama tanpa jam tampil Jam belum dicatat, jam 06.00 lama tidak dikarang jadi jam pasti. Perasaan, tanda, orang, tempat, dan simbol pindah ke halaman Berikutnya dengan ikon mimpi. Catatan bisa diberi background gambar pilihanmu. Screenshot tidak lagi dilarang dan jendela aplikasi tampil normal. Ada mode gelap dan terang dengan animasi.")
                             .setPositiveButton("Mengerti", null).show());
                     }
                 });
@@ -2039,7 +2179,7 @@ public class MainActivity extends Activity {
             sb.append("\n----------------------------------------\n");
             String t = d.optString("title").trim();
             sb.append(t.isEmpty() ? "Mimpi tanpa judul" : t).append("\n");
-            sb.append(fmtDate(d.optLong("dreamDate"))).append("\n");
+            sb.append(dreamDateText(d, true)).append("\n");
             String chips = chipLine(d);
             if (!chips.isEmpty()) sb.append(chips).append("\n");
             sb.append("\n").append(d.optString("story")).append("\n");
@@ -2511,6 +2651,8 @@ public class MainActivity extends Activity {
             .putBoolean("draft_lucid_set", d.optBoolean("lucidSet") || d.optBoolean("lucid"))
             .putString("draft_background", sanitizeBackground(d.opt("background")))
             .putLong("draft_date", d.optLong("date"))
+            .putBoolean("draft_time_set", d.optBoolean("timeSet"))
+            .putString("draft_zone_id", safeZoneId(d.optString("zoneId")))
             .putLong("draft_updated", System.currentTimeMillis())
             .commit();
     }
