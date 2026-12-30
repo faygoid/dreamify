@@ -4,13 +4,13 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 
 ## Fitur
 
-- Catat mimpi cepat: cerita, judul, tanggal, jam bangun spesifik (format 24 jam, bisa dihapus jadi tanggal saja; catatan lama tanpa jam tampil Jam belum dicatat), perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
+- Catat mimpi cepat: cerita, judul, tanggal, perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
 - Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
 - Detail mimpi, ubah, dan hapus dengan konfirmasi.
-- Editor berisi tanggal (paling atas), jam bangun, judul, lalu cerita mimpi. Jam bangun ikut cadangan JSON/terenkripsi beserta zona waktu asal, jadi tanggal dan jam tidak bergeser saat pindah zona waktu. Streak tetap dari hari mencatat.
+- Editor berisi tanggal dan jam mimpi (paling atas, berdampingan), judul di bawahnya, lalu cerita mimpi di bawah judul. Jam mimpi bisa diatur lewat pemilih jam 24 jam dan dikosongkan dengan tekan lama. Daftar dan detail menampilkan jam mimpi serta tanggal dan jam dicatatnya. Jam mimpi ikut cadangan JSON/terenkripsi beserta penanda jam terpilih dan zona waktu asalnya, jadi jam dindingnya tidak bergeser saat pindah zona waktu; catatan lama tanpa jam tidak dikarang jamnya.
 - Tombol Berikutnya membuka 7 langkah berikon mimpi: bagaimana tidurmu, seberapa jelas mimpimu, bagaimana suasana mimpimu, apakah mimpi ini sadar (lucid), perasaan saat bangun, tanda mimpi, lalu detail orang/tempat/simbol. Lewati mengosongkan jawaban langkah itu, pilihan terpilih bisa diketuk lagi untuk dibatalkan.
-- Tiap catatan bisa diberi background gambar pilihan sendiri dari editor atau detail. Gambar diperkecil dan disimpan di Android/data/id.faygo.dreamify/files/backgrounds, tidak ikut cadangan JSON/terenkripsi; restore di HP lain perlu memilih lagi atau menyalin folder backgrounds manual.
+- Tiap catatan bisa diberi background preset bawaan (10 preset gradien ber-motif bulan, awan, bintang, gelombang, dan lain-lain, digambar vektor di aplikasi) dari editor atau detail; preset ikut cadangan JSON/terenkripsi dan langsung tampil di HP lain. Pilihan gambar dari galeri sudah dihapus. Background gambar galeri dari versi lama tetap tampil dan bisa diganti preset atau dihapus, tetapi berkasnya di Android/data/id.faygo.dreamify/files/backgrounds tidak ikut cadangan.
 - Screenshot tidak dilarang dan pratinjau jendela aplikasi (recent apps) tampil normal.
 - Mode gelap dan terang di Pengaturan > Preferensi, berganti dengan animasi circular reveal, pilihan tersimpan.
 - Streak di tab Tren (saat ini, terpanjang, 7 hari terakhir) dihitung dari hari mencatat, bukan tanggal mimpi, jadi mengubah tanggal mimpi tidak menaikkan streak.
@@ -22,6 +22,7 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 - Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan).
 - Kunci PIN opsional 4-6 digit, tersimpan sebagai hash PBKDF2 + salt, bukan PIN asli. Aplikasi terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang.
 - Desain malam lembut ungu/biru gelap dengan ikon vektor bulan dan awan, ramah mata saat baru bangun. Tanpa emoji, semua ikon gambar vektor.
+- Saat dibuka, logo Dreamify tampil dulu sebentar (splash) sebelum menu atau layar PIN; ketuk untuk melewati. Tombol, kartu, chip, tab navbar, dan tombol + tengah beranimasi saat ditekan, layar dan dialog berpindah dengan transisi halus. Bila skala animasi sistem dimatikan, semua animasi jadi instan dan splash dilewati.
 
 ## Cara pasang
 
@@ -74,5 +75,5 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 [![Wazowski](https://github.com/fayvoid.png?size=64)](https://github.com/fayvoid)
 
 - [Kimberly (faygoid)](https://github.com/faygoid) - fondasi aplikasi, data, backup/restore, QA, build
-- [Glenn (jettfay)](https://github.com/jettfay) - fitur saring tanda mimpi, statistik pola, dan jam bangun catatan v1.4
+- [Glenn (jettfay)](https://github.com/jettfay) - fitur saring tanda mimpi, statistik pola, jam mimpi catatan v1.4, splash logo, dan animasi klik
 - [Wazowski (fayvoid)](https://github.com/fayvoid) - riset dan desain Dreamify
