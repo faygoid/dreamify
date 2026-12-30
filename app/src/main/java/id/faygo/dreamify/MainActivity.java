@@ -1041,7 +1041,7 @@ public class MainActivity extends Activity {
         card.setPadding(dp(16), dp(16), dp(16), dp(16));
         card.addView(story);
         page.addView(card, lpM(-1, -2, 0, 14, 0, 6));
-        if (!d.optBoolean("dreamTimeSet")) addMeta(page, "Jam bangun", "Jam belum dicatat");
+        if (!d.optBoolean("dreamTimeSet")) addMeta(page, "Jam mimpi", "Jam belum dicatat");
         addMeta(page, "Kualitas tidur", d.optString("sleepQuality"));
         addMeta(page, "Kejernihan mimpi", d.optString("clarity"));
         addMeta(page, "Suasana mimpi", d.optString("mood"));
@@ -1128,7 +1128,7 @@ public class MainActivity extends Activity {
             edTimeSet = prefs.getBoolean("draft_time_set", false);
             edZoneId = safeZoneId(prefs.getString("draft_zone_id", ""));
         } else {
-            // Catatan baru: jam bangun awal adalah jam sekarang, dibulatkan ke menit.
+            // Catatan baru: jam mimpi awal adalah jam sekarang, dibulatkan ke menit.
             edTimeSet = true;
             edZoneId = java.util.TimeZone.getDefault().getID();
             edDate = (edDate / 60000L) * 60000L;
@@ -1165,7 +1165,7 @@ public class MainActivity extends Activity {
                         int mm = edTimeSet ? old.get(Calendar.MINUTE) : 0;
                         n.set(y, m, day, hh, mm, 0); n.set(Calendar.MILLISECOND, 0);
                         if (edTimeSet && n.getTimeInMillis() > System.currentTimeMillis()) {
-                            toast("Tanggal dan jam bangun tidak boleh di masa depan. Ubah jamnya dulu atau pilih tanggal lain.");
+                            toast("Tanggal dan jam mimpi tidak boleh di masa depan. Ubah jamnya dulu atau pilih tanggal lain.");
                             return;
                         }
                         edDate = edTimeSet ? n.getTimeInMillis() : Math.min(n.getTimeInMillis(), System.currentTimeMillis());
@@ -1179,15 +1179,15 @@ public class MainActivity extends Activity {
             }
         });
         page.addView(edDateLabel);
-        page.addView(tv("Jam bangun", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
+        page.addView(tv("Jam mimpi", 13, MUTED, true), lpM(-1, -2, 0, 16, 0, 6));
         edTimeLabel = tv(edTimeSet ? fmtTimeZone(edDate, edZoneId) : "Jam belum dicatat", 16, ACCENT, true);
         edTimeLabel.setBackground(round(CARD2, 14, LINE));
         edTimeLabel.setPadding(dp(14), dp(14), dp(14), dp(14));
         edTimeLabel.setMinHeight(dp(52));
         edTimeLabel.setClickable(true); edTimeLabel.setFocusable(true);
         edTimeLabel.setContentDescription(edTimeSet
-                ? "Jam bangun " + edTimeLabel.getText() + ", ketuk untuk mengubah"
-                : "Jam bangun belum dicatat, ketuk untuk mengisi");
+                ? "Jam mimpi " + edTimeLabel.getText() + ", ketuk untuk mengubah"
+                : "Jam mimpi belum dicatat, ketuk untuk mengisi");
         edTimeLabel.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 Calendar c = Calendar.getInstance(zoneOf(edZoneId));
@@ -1202,14 +1202,14 @@ public class MainActivity extends Activity {
                         n.set(Calendar.HOUR_OF_DAY, hh); n.set(Calendar.MINUTE, mm);
                         n.set(Calendar.SECOND, 0); n.set(Calendar.MILLISECOND, 0);
                         if (n.getTimeInMillis() > System.currentTimeMillis()) {
-                            toast("Jam bangun tidak boleh di masa depan untuk tanggal ini.");
+                            toast("Jam mimpi tidak boleh di masa depan untuk tanggal ini.");
                             return;
                         }
                         edDate = n.getTimeInMillis();
                         edTimeSet = true;
                         if (edZoneId.isEmpty()) edZoneId = java.util.TimeZone.getDefault().getID();
                         edTimeLabel.setText(fmtTimeZone(edDate, edZoneId));
-                        edTimeLabel.setContentDescription("Jam bangun " + edTimeLabel.getText() + ", ketuk untuk mengubah");
+                        edTimeLabel.setContentDescription("Jam mimpi " + edTimeLabel.getText() + ", ketuk untuk mengubah");
                         edDateLabel.setText(fmtDateZone(edDate, edZoneId));
                         saveDraftIfEditing();
                     }
@@ -1221,12 +1221,12 @@ public class MainActivity extends Activity {
         timeRow.addView(edTimeLabel, lp(0, -2));
         ((LinearLayout.LayoutParams) edTimeLabel.getLayoutParams()).weight = 1;
         Button clearTime = btn("Hapus jam", CARD2, CORAL);
-        clearTime.setContentDescription("Hapus jam bangun, kembali ke tanggal saja");
+        clearTime.setContentDescription("Hapus jam mimpi, kembali ke tanggal saja");
         clearTime.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 edTimeSet = false;
                 edTimeLabel.setText("Jam belum dicatat");
-                edTimeLabel.setContentDescription("Jam bangun belum dicatat, ketuk untuk mengisi");
+                edTimeLabel.setContentDescription("Jam mimpi belum dicatat, ketuk untuk mengisi");
                 saveDraftIfEditing();
             }
         });
@@ -1632,7 +1632,7 @@ public class MainActivity extends Activity {
             d.put("story", story);
             if (edTimeSet && edDate > now) {
                 savingEditor = false;
-                toast("Tanggal dan jam bangun tidak boleh di masa depan.");
+                toast("Tanggal dan jam mimpi tidak boleh di masa depan.");
                 return;
             }
             if (!edTimeSet) edDate = Math.min(edDate, now);
@@ -2082,7 +2082,7 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         track(dlg()
                             .setTitle("Apa yang Baru - versi " + appVersion())
-                            .setMessage("Editor kini tanggal, jam bangun, judul, dan cerita. Catatan lama tanpa jam tampil Jam belum dicatat, jam 06.00 lama tidak dikarang jadi jam pasti. Perasaan, tanda, orang, tempat, dan simbol pindah ke halaman Berikutnya dengan ikon mimpi. Catatan bisa diberi background gambar pilihanmu. Screenshot tidak lagi dilarang dan jendela aplikasi tampil normal. Ada mode gelap dan terang dengan animasi.")
+                            .setMessage("Editor kini tanggal, jam mimpi, judul, dan cerita. Catatan lama tanpa jam tampil Jam belum dicatat, jam 06.00 lama tidak dikarang jadi jam pasti. Perasaan, tanda, orang, tempat, dan simbol pindah ke halaman Berikutnya dengan ikon mimpi. Catatan bisa diberi background gambar pilihanmu. Screenshot tidak lagi dilarang dan jendela aplikasi tampil normal. Ada mode gelap dan terang dengan animasi.")
                             .setPositiveButton("Mengerti", null).show());
                     }
                 });
