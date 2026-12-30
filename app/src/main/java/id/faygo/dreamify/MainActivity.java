@@ -24,6 +24,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.MotionEvent;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -183,6 +187,9 @@ public class MainActivity extends Activity {
     SharedPreferences prefs;
     FrameLayout root;
     String screen = "list";
+    final Handler splashHandler = new Handler(Looper.getMainLooper());
+    Runnable splashRunnable;
+    boolean splashDone = false;
     String query = "";
     String filterDate = null;
     boolean filterBad, filterRepeat, filterLucid;
@@ -242,7 +249,8 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(BG);
         setContentView(root);
-        if (hasPin()) showLock(); else { unlocked = true; showList(); }
+        if (b == null) showSplash();
+        else if (hasPin()) showLock(); else { unlocked = true; showList(); }
     }
 
     @Override protected void onPause() { super.onPause(); pausedAt = System.currentTimeMillis(); lastDraftSync = 0; saveDraftIfEditing(); }
@@ -250,8 +258,72 @@ public class MainActivity extends Activity {
         super.onResume();
         if (hasPin() && pausedAt > 0 && System.currentTimeMillis() - pausedAt > 60000) showLock();
     }
+    @Override protected void onDestroy() {
+        if (splashRunnable != null) splashHandler.removeCallbacks(splashRunnable);
+        super.onDestroy();
+    }
+    boolean reducedMotion() {
+        try { return Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f; }
+        catch (Exception e) { return false; }
+    }
+    void showSplash() {
+        screen = "splash"; splashDone = false;
+        LinearLayout page = col(); page.setGravity(Gravity.CENTER);
+        page.setBackgroundColor(BG);
+        page.setClickable(true);
+        page.setContentDescription("Dreamify");
+        ImageView logo = icon(R.drawable.ic_moon, 104);
+        page.addView(logo, lp(dp(104), dp(104)));
+        TextView name = tv("Dreamify", 32, TEXT, true); name.setGravity(Gravity.CENTER);
+        page.addView(name, lpM(-1, -2, 0, 14, 0, 4));
+        TextView sub = tv("Catatan mimpi pribadi", 14, MUTED, false); sub.setGravity(Gravity.CENTER);
+        page.addView(sub);
+        root.removeAllViews(); root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        page.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finishSplash(); }
+        });
+        if (!reducedMotion()) {
+            page.setAlpha(0f); page.setScaleX(0.97f); page.setScaleY(0.97f);
+            page.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260).start();
+        }
+        splashRunnable = new Runnable() { public void run() { finishSplash(); } };
+        splashHandler.postDelayed(splashRunnable, reducedMotion() ? 250 : 650);
+    }
+    void finishSplash() {
+        if (splashDone || isFinishing()) return;
+        splashDone = true;
+        if (splashRunnable != null) splashHandler.removeCallbacks(splashRunnable);
+        if (hasPin()) showLock(); else { unlocked = true; showList(); }
+    }
+    void pressable(final View v, final float pressedScale) {
+        v.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View view, MotionEvent e) {
+                if (!view.isEnabled() || reducedMotion()) return false;
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    view.animate().cancel();
+                    view.animate().scaleX(pressedScale).scaleY(pressedScale).setDuration(70).start();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP
+                        || e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    view.animate().cancel();
+                    view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                }
+                return false;
+            }
+        });
+        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View view) {}
+            public void onViewDetachedFromWindow(View view) {
+                view.animate().cancel(); view.setScaleX(1f); view.setScaleY(1f);
+            }
+        });
+    }
     @Override public void onBackPressed() {
-        if ("list".equals(screen)) super.onBackPressed();
+        if ("splash".equals(screen)) {
+            splashDone = true;
+            if (splashRunnable != null) splashHandler.removeCallbacks(splashRunnable);
+            super.onBackPressed();
+        }
+        else if ("list".equals(screen)) super.onBackPressed();
         else if ("lock".equals(screen)) super.onBackPressed();
         else if ("editor".equals(screen) && wizardStep > 0) { saveDraftIfEditing(); showWizard(wizardStep - 1); }
         else if ("editor".equals(screen) && wizardStep == 0) { saveDraftIfEditing(); reopenEditor(); }
@@ -598,8 +670,14 @@ public class MainActivity extends Activity {
     Button btn(String s, int bg, int fg) {
         Button b = new Button(this);
         b.setText(s); b.setTextColor(fg); b.setTextSize(15); b.setAllCaps(false);
-        b.setBackground(round(bg, 16, 0)); b.setPadding(dp(16), dp(10), dp(16), dp(10));
+        StateListDrawable states = new StateListDrawable();
+        int pressed = Color.argb(255, (int)(Color.red(bg) * 0.82f), (int)(Color.green(bg) * 0.82f), (int)(Color.blue(bg) * 0.82f));
+        states.addState(new int[]{android.R.attr.state_pressed}, round(pressed, 16, ACCENT));
+        states.addState(new int[]{android.R.attr.state_focused}, round(bg, 16, ACCENT));
+        states.addState(new int[]{}, round(bg, 16, 0));
+        b.setBackground(states); b.setPadding(dp(16), dp(10), dp(16), dp(10));
         b.setMinHeight(dp(52));
+        pressable(b, 0.97f);
         return b;
     }
     ImageView icon(int res, int sizeDp) {
@@ -757,14 +835,14 @@ public class MainActivity extends Activity {
         add.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openEditor(null); }
         });
+        pressable(add, 0.94f);
         FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(dp(60), dp(60));
         fabLp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
         box.addView(add, fabLp);
         TextView catat = tv("Catat", 12, ACCENT, true);
         catat.setGravity(Gravity.CENTER);
         catat.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        catat.setClickable(true);
-        catat.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openEditor(null); } });
+        catat.setClickable(false);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(76), dp(24));
         clp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         clp.bottomMargin = dp(4);
@@ -785,7 +863,8 @@ public class MainActivity extends Activity {
         bg.addState(new int[]{android.R.attr.state_pressed}, round(CARD2, 16, 0));
         bg.addState(new int[]{}, round(selected ? CARD2 : Color.TRANSPARENT, 16, 0));
         cell.setBackground(bg); cell.setSelected(selected); cell.setClickable(true); cell.setFocusable(true);
-        cell.setContentDescription(label);
+        cell.setContentDescription(label + (selected ? ", terpilih" : ""));
+        pressable(cell, 0.97f);
         ImageView ic = icon(iconRes, 24);
         ic.setColorFilter(selected ? ACCENT : MUTED);
         cell.addView(ic);
@@ -1191,6 +1270,7 @@ public class MainActivity extends Activity {
         b.setContentDescription(label + (selected ? ", terpilih" : ""));
         b.setPadding(dp(16), dp(8), dp(16), dp(8));
         b.setMinHeight(dp(48));
+        pressable(b, 0.96f);
         return b;
     }
     void refreshEmotions() {
@@ -1291,6 +1371,7 @@ public class MainActivity extends Activity {
         TextView t = tv(label, 15, selected ? ON_MOON : TEXT, selected);
         t.setPadding(dp(10), 0, 0, 0);
         c.addView(t);
+        pressable(c, 0.98f);
         return c;
     }
     void showWizard(final int step) {

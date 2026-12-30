@@ -4,6 +4,7 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 
 ## Fitur
 
+- Splash logo Dreamify singkat saat cold start, generik tanpa isi catatan sebelum PIN, bisa diketuk untuk lanjut, dan animasi klik ringan pada tombol, chip, navbar, dan tombol Catat yang menghormati kurangi gerakan sistem.
 - Catat mimpi cepat: cerita, judul, tanggal, perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
 - Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
