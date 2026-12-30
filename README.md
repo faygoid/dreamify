@@ -7,8 +7,7 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 - Catat mimpi cepat: cerita, judul, tanggal, perasaan saat bangun (Tenang, Senang, Cemas, Sedih, Takut, Bingung, Marah, Netral), tanda mimpi buruk / berulang / sadar, orang yang muncul, tempat, dan simbol atau benda yang menonjol.
 - Draf tersimpan otomatis saat menulis, jadi catatan tidak hilang kalau aplikasi tertutup.
 - Daftar mimpi dengan pencarian judul, cerita, orang, tempat, simbol, dan perasaan, plus saringan tanda Tidak nyaman, Berulang, dan Sadar yang bisa digabung.
-- Detail mimpi, ubah, dan hapus dengan konfirmasi dialog mengambang.
-- Refleksi mimpi lokal offline di detail: beberapa pertanyaan boleh dilewati, hasil bahan renungan hati-hati bukan tafsir pasti, visualisasi suasana opsional 4 gaya (Sketsa pensil, Cat air, Ilustrasi malam lembut, Kolase simbol) digambar prosedural di HP tanpa internet. Refleksi dan gaya visual ikut cadangan JSON/terenkripsi.
+- Detail mimpi, ubah, dan hapus dengan konfirmasi.
 - Editor berisi tanggal dan jam mimpi (paling atas, berdampingan), judul di bawahnya, lalu cerita mimpi di bawah judul. Jam mimpi bisa diatur lewat pemilih jam 24 jam dan dikosongkan dengan tekan lama. Daftar dan detail menampilkan jam mimpi serta tanggal dan jam dicatatnya. Jam mimpi ikut cadangan JSON/terenkripsi beserta penanda jam terpilih dan zona waktu asalnya, jadi jam dindingnya tidak bergeser saat pindah zona waktu; catatan lama tanpa jam tidak dikarang jamnya.
 - Tombol Berikutnya membuka 7 langkah berikon mimpi: bagaimana tidurmu, seberapa jelas mimpimu, bagaimana suasana mimpimu, apakah mimpi ini sadar (lucid), perasaan saat bangun, tanda mimpi, lalu detail orang/tempat/simbol. Lewati mengosongkan jawaban langkah itu, pilihan terpilih bisa diketuk lagi untuk dibatalkan.
 - Tiap catatan bisa diberi background preset bawaan (10 preset gradien ber-motif bulan, awan, bintang, gelombang, dan lain-lain, digambar vektor di aplikasi) dari editor atau detail; preset ikut cadangan JSON/terenkripsi dan langsung tampil di HP lain. Pilihan gambar dari galeri sudah dihapus. Background gambar galeri dari versi lama tetap tampil dan bisa diganti preset atau dihapus, tetapi berkasnya di Android/data/id.faygo.dreamify/files/backgrounds tidak ikut cadangan.
@@ -20,10 +19,13 @@ Dreamify adalah aplikasi Android pencatat mimpi pribadi untuk Faygo. Begitu bang
 - Tab Pola: total mimpi, rata-rata per minggu, mimpi bulan ini, hari tercatat, jumlah dan persentase mimpi tidak nyaman/berulang/sadar, tren 6 bulan terakhir, serta perasaan, simbol, orang, dan tempat yang paling sering muncul. Bila catatan di bawah 10, aplikasi mengingatkan polanya belum tentu jelas.
 - Satu file data utama di `Android/data/id.faygo.dreamify/files/dreamify.json` berisi semua mimpi dan draf. Salin file itu lewat file manager untuk backup, dan file yang sama bisa dipulihkan lagi. PIN tidak masuk file itu.
 - Cadangan terenkripsi kata sandi (AES-GCM) dan cadangan JSON ke file pilihanmu. Draf belum selesai tidak ikut cadangan JSON/terenkripsi; draf hanya ada di file data utama. dan pemulihan dari file cadangan, dengan pilihan Gabungkan atau Timpa. File yang rusak atau bukan cadangan Dreamify ditolak tanpa mengubah data sekarang.
-- Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan).
+- Ekspor semua mimpi sebagai file TXT yang enak dibaca (bukan untuk pemulihan), termasuk analisis bila ada.
+- Analisis mimpiku di detail mimpi: tiga pertanyaan reflektif singkat yang semua boleh dilewati (perasaan terkuat, bagian paling menonjol, kaitan dengan hidup sekarang), layar Sedang menganalisis, lalu hasil bahan refleksi Bahasa Indonesia yang disusun lokal di HP dari isi mimpi, simbol, orang, tempat, emosi, suasana, tanda, dan jawabanmu. Gratis, offline, tanpa akun/API/paywall. Hasil tersimpan bersama mimpi, ikut cadangan JSON/terenkripsi, bisa dibuat ulang, dan bisa dihapus tanpa menghapus mimpi; cadangan lama tetap terbaca.
+- Visualisasi mimpi opsional sesudah analisis (atau dari detail): pilih 1 dari 4 gaya Sketsa, Cat air, Anime, Realistis. Gambar digambar prosedural di dalam aplikasi dari kata kunci adegan ceritamu (terbang, jatuh, gurun, laut, hutan, kota, rumah, bulan, hujan, gunung, sungai, sawah, atau langit malam berbintang), bukan AI cloud dan bukan foto. Tampil di detail, bisa ganti gaya, hapus, dan jadikan background catatan. Berkas JPEG tersimpan di Android/data/id.faygo.dreamify/files/visualisasi dan tidak ikut cadangan, tetapi data adegan/gaya/seed ikut cadangan sehingga gambar bisa dibuat lagi persis sama di HP lain.
+- Label suasana dan kualitas tidur diperhalus (Sangat menyenangkan, Kurang nyenyak, Nyenyak, Sangat nyenyak); data lama dengan label sebelumnya otomatis terbaca sebagai label baru.
 - Kunci PIN opsional 4-6 digit, tersimpan sebagai hash PBKDF2 + salt, bukan PIN asli. Aplikasi terkunci saat dibuka dan setelah lebih dari 1 menit di latar belakang.
 - Desain malam lembut ungu/biru gelap dengan ikon vektor bulan dan awan, ramah mata saat baru bangun. Tanpa emoji, semua ikon gambar vektor.
-- Saat dibuka, logo Dreamify tampil dulu sebentar (splash) sebelum menu atau layar PIN; ketuk untuk melewati. Tombol, kartu, chip, tab navbar, dan tombol + tengah beranimasi saat ditekan, layar dan dialog berpindah dengan transisi halus. Bila skala animasi sistem dimatikan, semua animasi jadi instan dan splash dilewati.
+- Saat dibuka, logo Dreamify tampil dulu sebentar (splash) sebelum menu atau layar PIN; ketuk untuk melewati. Tombol, kartu, chip, tab navbar, dan tombol + tengah beranimasi saat ditekan, layar dan dialog berpindah dengan transisi halus. Bila skala animasi sistem dimatikan, logo splash tetap tampil statis sebentar dan animasi lain jadi minimal. Animasi klik, dialog, dan perpindahan layar dibuat lebih pelan agar terasa. Dialog tampil sebagai kartu membulat di tengah layar, bukan memenuhi halaman.
 
 ## Cara pasang
 
@@ -57,6 +59,7 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 ## Struktur proyek
 
 - `app/src/main/java/id/faygo/dreamify/MainActivity.java` - seluruh aplikasi
+- `app/src/main/java/id/faygo/dreamify/DreamArt.java` - mesin visualisasi mimpi prosedural 4 gaya
 - `app/src/main/AndroidManifest.xml` - identitas aplikasi `id.faygo.dreamify`, versi 1.5.0
 - `app/src/main/res/drawable/` - ikon vektor (bulan, awan, kalender, grafik, kunci, dan lain-lain)
 - `app/src/main/res/values/styles.xml` - tema malam
@@ -64,7 +67,7 @@ Hasilnya `Dreamify.apk` di folder proyek, ditandatangani kunci lokal `dreamify-d
 
 ## Catatan jujur
 
-- Dreamify tidak menyediakan tafsir mimpi. Arti mimpi bersifat pribadi; tab Pola hanya merangkum catatanmu sendiri.
+- Analisis mimpi adalah bahan refleksi yang disusun lokal di HP dari catatanmu dan jawaban pertanyaan reflektif, bukan ramalan, bukan diagnosis, dan bukan tafsir pasti. Arti mimpi bersifat pribadi; tab Pola hanya merangkum catatanmu sendiri.
 - File data utama bisa dibaca lewat file manager tanpa PIN dan ikut terhapus saat aplikasi di-uninstall atau datanya dibersihkan, jadi tetap buat cadangan terpisah.
 - Data hanya ada di HP ini. Kalau HP hilang atau aplikasi dihapus tanpa file cadangan, mimpi ikut hilang.
 - APK ini ditandatangani kunci debug untuk pemasangan pribadi, belum diuji di Play Store.
